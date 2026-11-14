@@ -2478,6 +2478,7 @@
         if (o.productType === 'large_magnet') return null; // 65×90 template coming separately
         if (o.productType === 'flexi') return null;
         if (o.productType === 'santa_letter') return null; // 🎅 letter + Santa Cam are pre-made: no photos, nothing to print
+        if (o.productType === 'colour_wipe') return null;  // 🖍️ colour & wipe sets are pre-made too: no photos, nothing to print
         if (o.productType === 'ornament') return 'magnet'; // 🎄 colour-in ornament: centre photo is a standard 50×50 magnet
         if (o.productType === 'bauble_card') return 'magnet'; // 🎄 photo bauble card: the bauble's window photo is a standard 50×50 magnet
         if (o.productType === 'magnet_card') return null;   // 🎄 magnet card: a 2.5×3.5″ magnet - prints from its order's Print Lab button
@@ -2620,6 +2621,44 @@
       // CSV cell: "airmail:magnet|merry:red" (known keys only, '?' for anything else)
       function santaLettersCsv(o) {
         return santaLetterList(o).map(l => `${santaLetterDesign(l.design) ? l.design : '?'}:${l.bauble == null ? 'magnet' : (santaBauble(l.bauble) ? l.bauble : '?')}`).join('|');
+      }
+
+      // 🖍️ Christmas Colour & Wipe Set (order.colourWipeDesigns holds these keys, one per set, repeats
+      // allowed): a pre-made wipe-clean 2.5×3.5″ colouring piece with Christmas line art, 3 dry-wipe
+      // pens and a backing card, in a bag. No customer photo, nothing to print. Thumbs: ./cwipe-<key>.jpg
+      const COLOUR_WIPE_DESIGNS = {
+        cocoa:       { label: 'Hot Chocolate Snowman' },
+        elf:         { label: 'Christmas Tree Elf' },
+        gingerbread: { label: 'Gingerbread House' },
+        snowman:     { label: 'Snowman & Presents' }
+      };
+      // Known key -> info, anything else -> null (never trust the stored value)
+      function colourWipeDesign(d) {
+        return typeof d === 'string' && Object.prototype.hasOwnProperty.call(COLOUR_WIPE_DESIGNS, d) ? COLOUR_WIPE_DESIGNS[d] : null;
+      }
+      function colourWipeList(o) {
+        return Array.isArray(o.colourWipeDesigns) ? o.colourWipeDesigns : [];
+      }
+      function colourWipeQty(o) {
+        return Number(o.packSize) || colourWipeList(o).length || 1;
+      }
+      // Sets per design, most first (ties in COLOUR_WIPE_DESIGNS order): { known: [[key, n]], odd: [[value, n]] }
+      function colourWipeCounts(o) {
+        const known = new Map(), odd = new Map();
+        for (const d of colourWipeList(o)) {
+          const ok = !!colourWipeDesign(d);
+          const m = ok ? known : odd, k = ok ? d : String(d);
+          m.set(k, (m.get(k) || 0) + 1);
+        }
+        const keys = Object.keys(COLOUR_WIPE_DESIGNS);
+        return {
+          known: Array.from(known.entries()).sort((a, b) => b[1] - a[1] || keys.indexOf(a[0]) - keys.indexOf(b[0])),
+          odd: Array.from(odd.entries())
+        };
+      }
+      // CSV cell: "elf|gingerbread|gingerbread" (known keys only, '?' for anything else)
+      function colourWipeCsv(o) {
+        return colourWipeList(o).map(d => colourWipeDesign(d) ? d : '?').join('|');
       }
 
       function keyringLabel(key, idx) {
@@ -2787,13 +2826,14 @@
 
       document.getElementById("download-csv-btn").addEventListener("click", () => {
         if (!filteredOrders.length) { alert("No orders to export."); return; }
-        const rows = [["orderId", "email", "phone", "packSize", "price", "status", "shipping", "bingoNumber", "createdAt", "productType", "ornamentDesigns", "santaLetters", "baubleCards", "magnetCards"]];
+        const rows = [["orderId", "email", "phone", "packSize", "price", "status", "shipping", "bingoNumber", "createdAt", "productType", "ornamentDesigns", "santaLetters", "baubleCards", "magnetCards", "colourWipeDesigns"]];
         for (const o of filteredOrders) rows.push([
             o.orderId, o.email || "", o.phone || "", o.packSize ?? "", o.price ?? "", o.status || "", o.shippingMethod || "COLLECT", o.bingoNumber || "", o.createdAt || "",
             o.productType || "", Array.isArray(o.ornamentDesigns) ? o.ornamentDesigns.join("|") : "",
             o.productType === 'santa_letter' ? santaLettersCsv(o) : "",
             o.productType === 'bauble_card' ? baubleCardsCsv(o) : "",
-            o.productType === 'magnet_card' ? magnetCardsCsv(o) : ""
+            o.productType === 'magnet_card' ? magnetCardsCsv(o) : "",
+            o.productType === 'colour_wipe' ? colourWipeCsv(o) : ""
         ]);
         const csv = rows.map(r => r.map(v => String(v).replace(/"/g, '""').includes(",") ? `"${String(v).replace(/"/g, '""')}"` : String(v)).join(",")).join("\n");
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "magnetic-memories-orders.csv";
@@ -2875,7 +2915,13 @@
                 const d = magnetCardDesign(c.card);
                 return `${d ? `${c.card} ${d.label}` : ''} ${magnetCardOrientation(c.orientation) || ''} ${c.frame === true ? 'frame framed' : ''}`;
               }).join(' ')}` : '';
-          return `${o.orderId} ${o.email} ${o.phone}${ornTxt}${santaTxt}${baubleTxt}${mcardTxt}`.toLowerCase().includes(q);
+          // 🖍️ Colour & wipe sets: findable by "colour_wipe" / "colour wipe" / "colour & wipe" / design keys and names
+          const cwipeTxt = o.productType === 'colour_wipe'
+            ? ` ${o.productType} colour wipe colour & wipe colour and wipe set ${colourWipeList(o).map(d => {
+                const info = colourWipeDesign(d);
+                return info ? `${d} ${info.label}` : '';
+              }).join(' ')}` : '';
+          return `${o.orderId} ${o.email} ${o.phone}${ornTxt}${santaTxt}${baubleTxt}${mcardTxt}${cwipeTxt}`.toLowerCase().includes(q);
         });
         renderOrders(); 
         if(currentMode === 'orders') updatePackSummary();
@@ -2885,7 +2931,7 @@
         if (!orders.length) { document.getElementById("pack-summary").textContent = "Pack summary: –"; return; }
         const counts = new Map();
         for (const o of filteredOrders) {
-          if (!o.packSize && !o.frameStyle && o.productType !== 'keyring' && o.productType !== 'ornament' && o.productType !== 'santa_letter' && o.productType !== 'bauble_card' && o.productType !== 'magnet_card') continue;
+          if (!o.packSize && !o.frameStyle && o.productType !== 'keyring' && o.productType !== 'ornament' && o.productType !== 'santa_letter' && o.productType !== 'bauble_card' && o.productType !== 'magnet_card' && o.productType !== 'colour_wipe') continue;
           let k = String(o.packSize || o.frameStyle);
           if (k.startsWith("voucher_")) {
              k = "Voucher £" + k.split("_")[1];
@@ -2897,6 +2943,8 @@
              k = "Christmas Magnet Card";
           } else if (o.productType === 'santa_letter') {
              k = "Santa Letter";
+          } else if (o.productType === 'colour_wipe') {
+             k = "Colour & Wipe Set";
           } else if (o.productType === 'keyring') {
              k = "Double-Sided Keyring";
           } else if (o.productType === 'frame' || o.productType === 'frames') {
@@ -2907,7 +2955,8 @@
           }
           counts.set(k, (counts.get(k) || 0) + (o.productType === 'santa_letter' ? santaLetterQty(o)   // letters, not orders
             : o.productType === 'bauble_card' ? baubleCardQty(o)                                        // 🎄 cards, not orders
-            : o.productType === 'magnet_card' ? magnetCardQty(o) : 1));
+            : o.productType === 'magnet_card' ? magnetCardQty(o)
+            : o.productType === 'colour_wipe' ? colourWipeQty(o) : 1));                                // 🖍️ sets, not orders
           // 🎄 3D-printed frames for magnet cards are their own thing to make: count them too
           if (o.productType === 'magnet_card' && magnetCardFrames(o)) counts.set("Magnet Card Frame", (counts.get("Magnet Card Frame") || 0) + magnetCardFrames(o));
         }
@@ -2987,6 +3036,10 @@
               const santaQty = santaLetterQty(o);
               packDisplay = `🎅 Santa Letter${santaQty > 1 ? ` ×${santaQty}` : ''}`;
               style = 'style="color: #dc2626; font-weight:700;"';
+          } else if (o.productType === 'colour_wipe') {
+              const cwQty = colourWipeQty(o);
+              packDisplay = `🖍️ Colour &amp; Wipe${cwQty > 1 ? ` ×${cwQty}` : ''}`;
+              style = 'style="color: #a78bfa; font-weight:700;"';
           } else if (o.productType === 'large_magnet') {
               packDisplay = `🧲 ${o.packSize} Large Magnets (65×90)`;
               style = 'style="color: #38bdf8; font-weight:600;"';
@@ -3009,6 +3062,7 @@
           if (o.usedVoucher) priceDisplay += ` <span class="tag" style="font-size:9px; color:#f0c36a;">VOUCHER</span>`;
           const selectCell = !showSelect ? ''
             : o.productType === 'santa_letter' ? '<td title="Santa letters have nothing to print"></td>' // 🎅 no photos to combine
+            : o.productType === 'colour_wipe' ? '<td title="Colour &amp; wipe sets have nothing to print"></td>' // 🖍️ no photos to combine
             : o.productType === 'magnet_card' ? '<td title="Magnet cards (2.5×3.5″) print from their own order"></td>' // 🎄 not on the 50×50 sheets
             : `<td><input type="checkbox" class="row-select" data-id="${o.orderId}" ${selectedForPrint.has(o.orderId) ? 'checked' : ''} onclick="event.stopPropagation()" style="width:16px; height:16px; cursor:pointer;"></td>`;
           html += `<tr data-order-id="${o.orderId}" class="${isSelected}">${selectCell}<td>${created}</td><td>${statusDisplay}</td><td>${o.email || "–"}</td><td ${style}>${packDisplay}</td><td>${priceDisplay}</td></tr>`;
@@ -3338,6 +3392,22 @@
               html += `<div class="field-label" style="color:#dc2626;">Letter from Santa</div>
                        <div class="field-value" style="font-size:1.1em; font-weight:bold;">🎅 ${santaQty} letter${santaQty === 1 ? '' : 's'} from Santa</div>${rows || '<div class="field-value" style="color:#9ca3af;">Letters not recorded</div>'}`;
               if (packParts.length) html += `<div class="field-value" style="background:#111827; padding:8px 10px; border-radius:8px; font-weight:600; word-break:normal;">📦 Pack: ${packParts.join(' · ')}</div>`;
+          } else if (order.productType === 'colour_wipe') {
+              // 🖍️ Pre-made sets (wipe-clean 2.5×3.5″ colouring piece + 3 dry-wipe pens + backing card,
+              // bagged), one design per set: a row per design with how many sets of it to pack
+              const cwQty = colourWipeQty(order);
+              const { known, odd } = colourWipeCounts(order);
+              const rows = known.map(([k, n]) => `<div class="field-value" style="display:flex; align-items:center; gap:10px; word-break:normal;"><img src="./cwipe-${k}.jpg" alt="" style="width:56px; height:56px; object-fit:cover; border-radius:8px; flex-shrink:0;"><span><span style="font-weight:bold;">${n}×</span> ${escHtml(COLOUR_WIPE_DESIGNS[k].label)}</span></div>`).join('')
+                + odd.map(([v, n]) => `<div class="field-value" style="display:flex; align-items:center; gap:10px; word-break:normal;"><span style="width:56px; height:56px; border-radius:8px; border:2px dashed #6b7280; box-sizing:border-box; flex-shrink:0;"></span><span><span style="font-weight:bold;">${n}×</span> unknown design: ${escHtml(v)}</span></div>`).join('');
+              // Packing summary, e.g. "Pack: 3 sets · 2× Gingerbread House, 1× Christmas Tree Elf"
+              const dTxt = known.map(([k, n]) => `${n}× ${escHtml(COLOUR_WIPE_DESIGNS[k].label)}`);
+              const oddN = odd.reduce((s, [, n]) => s + n, 0);
+              if (oddN) dTxt.push(`${oddN}× unknown design`);
+              const packParts = [`${cwQty} set${cwQty === 1 ? '' : 's'}`];
+              if (dTxt.length) packParts.push(dTxt.join(', '));
+              html += `<div class="field-label" style="color:#a78bfa;">Christmas Colour &amp; Wipe Set</div>
+                       <div class="field-value" style="font-size:1.1em; font-weight:bold; word-break:normal;">🖍️ ${cwQty} colour &amp; wipe set${cwQty === 1 ? '' : 's'} (wipe-clean colouring + 3 pens + card, bagged)</div>${rows || '<div class="field-value" style="color:#9ca3af;">Designs not recorded</div>'}`;
+              html += `<div class="field-value" style="background:#111827; padding:8px 10px; border-radius:8px; font-weight:600; word-break:normal;">📦 Pack: ${packParts.join(' · ')}</div>`;
           } else if (order.event === 'MOTHERS_DAY') {
               html += `<div class="field-label" style="color:#be185d;">Mother's Day Package</div>
                        <div class="field-value" style="font-size:1.2em; font-weight:bold;">${order.mothersPackage || "Standard Box"}</div>
@@ -3365,8 +3435,11 @@
           }
 
           const isSantaLetter = order.productType === 'santa_letter'; // 🎅 never has customer photos
+          const isColourWipe = order.productType === 'colour_wipe';   // 🖍️ nor do colour & wipe sets
           if (isSantaLetter) {
              html += `<div class="field-label">Images</div><div class="field-value" style="color:#9ca3af; word-break:normal;">🎅 No photos needed — the letters and Santa Cam are pre-made, so there is nothing to print.</div>`;
+          } else if (isColourWipe) {
+             html += `<div class="field-label">Images</div><div class="field-value" style="color:#9ca3af; word-break:normal;">🖍️ No photos needed — the colour &amp; wipe sets are pre-made, so there is nothing to print.</div>`;
           } else if (!isVoucher) {
              html += `<div class="field-label">Images <button id="download-all-btn" style="font-size:11px;padding:4px 8px;">Download All</button></div><div class="field-value" id="imgs">Loading...</div>`;
           }
@@ -3377,6 +3450,7 @@
             && order.productType !== 'large_magnet'    // 65×90 template coming separately
             && order.productType !== 'magnet_card'     // 🎄 2.5×3.5″ magnets: their own Print Lab button below
             && !isSantaLetter                           // 🎅 Santa letters: nothing to print
+            && !isColourWipe                            // 🖍️ colour & wipe sets: nothing to print
             && !(order.eventId && order.extrasRefunded === true && !isCompleteEventOrder(order)) // refunded, no number: never printed
             && !(addon && isCancelledAddon(order));    // ➕ add-on the guest cancelled: never printed
           if (canPrintSheet) {
@@ -3401,7 +3475,8 @@
             : [];
           // 🎅 Santa letters have nothing to print: the basket's sheets leave them out
           // 🎄 and magnet cards (2.5×3.5″) print from their own order's Print Lab button
-          const basketPrintMates = basketMates.filter(m => m.productType !== 'santa_letter' && m.productType !== 'magnet_card');
+          // 🖍️ colour & wipe sets are pre-made: nothing to print either
+          const basketPrintMates = basketMates.filter(m => m.productType !== 'santa_letter' && m.productType !== 'magnet_card' && m.productType !== 'colour_wipe');
           if (basketMates.length > 1) {
             const others = basketMates.filter(m => m.orderId !== order.orderId).map(m => {
               let lbl = m.productType === 'keyring' ? `🔑 Keyring${Number(m.packSize) === 2 ? ' ×2' : ''}`
@@ -3410,6 +3485,7 @@
                       : m.productType === 'bauble_card' ? `🎄 Bauble Card ×${baubleCardQty(m)}`
                       : m.productType === 'magnet_card' ? `🎄 Magnet Card ×${magnetCardQty(m)}`
                       : m.productType === 'santa_letter' ? `🎅 Santa Letter ×${santaLetterQty(m)}`
+                      : m.productType === 'colour_wipe' ? `🖍️ Colour &amp; Wipe ×${colourWipeQty(m)}`
                       : (m.frameStyle ? `🖼️ ${m.frameStyle.charAt(0).toUpperCase() + m.frameStyle.slice(1)} Frame` : `🧲 ${m.packSize} magnets`);
               return `<a href="#" onclick="loadOrderDetails('${m.orderId}');return false;" style="color:#5eead4; text-decoration:underline;">${lbl} (£${Number(m.price || 0).toFixed(2)})</a>`;
             }).join(' · ');
@@ -3421,7 +3497,8 @@
               html += `<button id="print-basket-btn" class="btn-action" style="width:100%; background:#0f766e; border-color:#0f766e; color:#fff; font-weight:700;">🖨️ Print whole purchase (${basketMates.length} items)</button>`;
             } else if (nPrint) {
               const leftOut = [basketMates.some(m => m.productType === 'santa_letter') ? '🎅 Santa letters have nothing to print' : '',
-                basketMates.some(m => m.productType === 'magnet_card') ? '🎄 magnet cards print from their own order' : ''].filter(Boolean).join(' · ');
+                basketMates.some(m => m.productType === 'magnet_card') ? '🎄 magnet cards print from their own order' : '',
+                basketMates.some(m => m.productType === 'colour_wipe') ? '🖍️ colour &amp; wipe sets have nothing to print' : ''].filter(Boolean).join(' · ');
               html += `<button id="print-basket-btn" class="btn-action" style="width:100%; background:#0f766e; border-color:#0f766e; color:#fff; font-weight:700;">🖨️ Print whole purchase (${nPrint} photo item${nPrint === 1 ? '' : 's'} · ${leftOut})</button>`;
             }
           }
@@ -3473,7 +3550,7 @@
              }
           };
           
-          if (!isVoucher && !isSantaLetter) {  // 🎅 Santa letters have no images area
+          if (!isVoucher && !isSantaLetter && !isColourWipe) {  // 🎅 Santa letters (🖍️ and colour & wipe sets) have no images area
               const dlBtn = document.getElementById("download-all-btn");
               if(dlBtn) dlBtn.onclick = () => downloadAllImages(orderId, order);
               loadOrderImages(orderId);

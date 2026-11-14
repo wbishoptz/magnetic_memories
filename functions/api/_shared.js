@@ -235,6 +235,50 @@ export function magnetCardText(items) {
     + `${MAGNET_CARD_DESIGNS[card]} card · ${orientation}${frame ? ' · framed' : ''}`).join(', ');
 }
 
+// Christmas colour & wipe sets: a ready-made set (a wipe-clean 2.5x3.5" colouring piece with
+// Christmas line art, 3 dry-wipe pens and a backing card, in a bag) - no photo, nothing to
+// print, like the Santa letters. £10.00 per set, 1-10 sets, any mix of designs.
+export const COLOUR_WIPE_DESIGNS = {
+  cocoa: 'Hot Chocolate Snowman', elf: 'Christmas Tree Elf',
+  gingerbread: 'Gingerbread House', snowman: 'Snowman & Presents',
+};
+export const COLOUR_WIPE_PRICE = 10.00;
+export const COLOUR_WIPE_MAX = 10;
+
+// Validated copy of exactly n designs, one per set (n a whole number 1..COLOUR_WIPE_MAX,
+// repeats allowed, whitelisted keys only) - or null if anything about it is off
+export function colourWipeItems(list, n) {
+  if (!Number.isInteger(n) || n < 1 || n > COLOUR_WIPE_MAX) return null;
+  if (!Array.isArray(list) || list.length !== n) return null;
+  if (!list.every(d => typeof d === 'string' && Object.hasOwn(COLOUR_WIPE_DESIGNS, d))) return null;
+  return [...list];
+}
+
+// Total in £ for the sets (worked out in pence so it never picks up float errors), or null
+export function colourWipeTotal(designs) {
+  const sets = colourWipeItems(designs, Array.isArray(designs) ? designs.length : 0);
+  if (!sets) return null;
+  return (sets.length * Math.round(COLOUR_WIPE_PRICE * 100)) / 100;
+}
+
+// ['gingerbread','elf','gingerbread'] -> ["2× Gingerbread House", "1× Christmas Tree Elf"]
+// (a count on every design, as they're packed by design; first-seen order; unknown keys skipped)
+function colourWipeGroups(designs) {
+  if (!Array.isArray(designs)) return [];
+  const counts = new Map();
+  for (const d of designs) {
+    if (typeof d !== 'string' || !Object.hasOwn(COLOUR_WIPE_DESIGNS, d)) continue;
+    counts.set(d, (counts.get(d) || 0) + 1);
+  }
+  return [...counts].map(([d, n]) => `${n}× ${COLOUR_WIPE_DESIGNS[d]}`);
+}
+
+// ['gingerbread','elf','gingerbread'] -> "2× Gingerbread House, 1× Christmas Tree Elf"
+// (plain text: escape it for HTML, as "Snowman & Presents" has an ampersand)
+export function colourWipeText(designs) {
+  return colourWipeGroups(designs).join(', ');
+}
+
 export const MOTHERS_PACKAGES = {
   "Box 1": 13.45,
   "Box 2": 25.95,
@@ -328,6 +372,9 @@ export function shopPrice(order) {
     // Pack price plus frames, worked out from the stored cards (which must still match the pack size)
     const cards = magnetCardItems(order.magnetCards, n);
     price = cards ? magnetCardTotal(cards) : null;
+  } else if (order.productType === 'colour_wipe') {
+    // £10.00 a set, worked out from the stored designs (which must still match the pack size)
+    price = colourWipeTotal(colourWipeItems(order.colourWipeDesigns, n));
   } else {
     price = STANDARD_PACKS.includes(n) ? STANDARD_PRICES[n] : null;
   }
@@ -505,6 +552,12 @@ function buildProductLabel(order) {
     const cards = magnetCardText(order.magnetCards);
     return `🎄 ${esc(String(order.packSize))} Christmas Magnet Card${n === 1 ? '' : 's'}${cards ? ` — ${esc(cards)}` : ''}`;
   }
+  if (order.productType === 'colour_wipe') {
+    // (this label is HTML, hence the &amp;)
+    const n = Number(order.packSize);
+    const designs = colourWipeText(order.colourWipeDesigns);
+    return `🖍️ ${esc(String(order.packSize))} Christmas Colour &amp; Wipe Set${n === 1 ? '' : 's'}${designs ? ` — ${esc(designs)}` : ''}`;
+  }
   if (order.generatedVoucher) return `🎁 Voucher Purchase (£${order.voucherValue})`;
   if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
     const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);
@@ -609,6 +662,7 @@ export async function sendAdminEmail(order, env) {
   else if (order.productType === 'santa_letter') title = `🎅 SANTA LETTER ORDER`;
   else if (order.productType === 'bauble_card') title = `🎄 BAUBLE CARD ORDER`;
   else if (order.productType === 'magnet_card') title = `🎄 MAGNET CARD ORDER`;
+  else if (order.productType === 'colour_wipe') title = `🖍️ COLOUR & WIPE ORDER`; // also the plain-text subject
   else if (order.event === 'BINGO') title = `🎱 BINGO ORDER #${order.bingoNumber}`;
   else if (order.event === 'VALENTINES') title = `💘 VALENTINES ORDER`;
   else if (order.event === 'MOTHERS_DAY') title = `🌸 MOTHER'S DAY ORDER`;
@@ -681,6 +735,7 @@ export async function sendPaidTelegram(order, env) {
   else if (order.productType === 'santa_letter') header = `🎅 <b>SANTA LETTER ORDER</b>`;
   else if (order.productType === 'bauble_card') header = `🎄 <b>BAUBLE CARD ORDER</b>`;
   else if (order.productType === 'magnet_card') header = `🎄 <b>MAGNET CARD ORDER</b>`;
+  else if (order.productType === 'colour_wipe') header = `🖍️ <b>COLOUR &amp; WIPE ORDER</b>`;
   else if (order.event === 'BINGO') header = `🎱 <b>BINGO ORDER #${order.bingoNumber}</b>`;
   else if (order.event === 'VALENTINES') header = `💘 <b>VALENTINES ORDER</b>`;
   else if (order.event === 'MOTHERS_DAY') header = `🌸 <b>MOTHER'S DAY ORDER</b>`;
@@ -713,6 +768,11 @@ export async function sendPaidTelegram(order, env) {
       return text ? `C${i + 1}: ${esc(text)}` : null;
     }).filter(Boolean);
     packLine = `Product: 🎄 ${esc(String(order.packSize))}× Christmas Magnet Card${list.length ? '\n' + list.join('\n') : ''}`;
+  }
+  if (order.productType === 'colour_wipe') {
+    // One line per design with how many sets of it to pack (nothing to print)
+    const list = colourWipeGroups(order.colourWipeDesigns).map(esc);
+    packLine = `Product: 🖍️ ${esc(String(order.packSize))}× Christmas Colour &amp; Wipe Set${list.length ? '\n' + list.join('\n') : ''}`;
   }
   if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
     const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);

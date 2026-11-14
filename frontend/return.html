@@ -83,7 +83,7 @@
           <div class="panel-header" style="color: #fca5a5;">⚠️ Payment Incomplete</div>
           <div class="status-text" style="color: #e5e7eb; margin-top: 8px;">
             We have your order details saved, but the payment was not completed. 
-            You do not need to re-upload your photos.
+            <span id="draftNote">You do not need to re-upload your photos.</span>
           </div>
           <button id="retryBtn" class="btn-pay" onclick="retryPayment()">
             Complete Payment &rarr;
@@ -168,11 +168,13 @@
       }
 
       function statusMessage(status) {
-        const things = currentEventTag === 'SANTA_LETTER' ? 'letters' : currentEventTag === 'ORNAMENT' ? 'ornaments' : currentEventTag === 'BAUBLE_CARD' ? 'bauble cards' : currentEventTag === 'MAGNET_CARD' ? 'magnet cards' : 'magnets';
+        const things = currentEventTag === 'SANTA_LETTER' ? 'letters' : currentEventTag === 'ORNAMENT' ? 'ornaments' : currentEventTag === 'BAUBLE_CARD' ? 'bauble cards' : currentEventTag === 'MAGNET_CARD' ? 'magnet cards' : currentEventTag === 'COLOUR_WIPE' ? 'colour & wipe sets' : 'magnets';
         switch (status) {
           case "checkout_created": return "Waiting for payment...";
           case "paid": return `We've confirmed your payment. We'll start preparing your ${things} shortly.`;
-          case "printing": return currentEventTag === 'SANTA_LETTER' ? "We're getting your letters ready." : `We're currently printing your ${things}.`;
+          case "printing": return currentEventTag === 'SANTA_LETTER' ? "We're getting your letters ready."
+            : currentEventTag === 'COLOUR_WIPE' ? "We're getting your colour & wipe sets ready." // 🖍️ pre-made: nothing to print
+            : `We're currently printing your ${things}.`;
           case "shipped": return `Your ${things} have been shipped.`;
           case "complete": return "Your order is complete. Thanks again!";
           default: return "We're processing your order.";
@@ -217,6 +219,7 @@
             if (order.productType === 'santa_letter') currentEventTag = 'SANTA_LETTER';
             if (order.productType === 'bauble_card') currentEventTag = 'BAUBLE_CARD';
             if (order.productType === 'magnet_card') currentEventTag = 'MAGNET_CARD';
+            if (order.productType === 'colour_wipe') currentEventTag = 'COLOUR_WIPE';
 
             loadingBlock.classList.add("hidden");
             errorBlock.classList.add("hidden");
@@ -225,6 +228,8 @@
             if (order.status === 'draft' || !order.status) {
                 // Show the "Pay Now" block
                 draftBlock.classList.remove("hidden");
+                // 🎅🖍️ pre-made products have no photos to talk about
+                if (currentEventTag === 'SANTA_LETTER' || currentEventTag === 'COLOUR_WIPE') document.getElementById('draftNote').textContent = "You won't need to choose everything again.";
                 orderBlock.classList.add("hidden");
                 pageTitle.textContent = "Order Pending";
                 pageSubtitle.textContent = "Payment was not completed.";
@@ -265,6 +270,8 @@
                 ? `${order.packSize} photo bauble card${Number(order.packSize) === 1 ? '' : 's'}`
               : order.productType === 'magnet_card'
                 ? `${order.packSize} Christmas magnet card${Number(order.packSize) === 1 ? '' : 's'}`
+              : order.productType === 'colour_wipe'
+                ? `${order.packSize} Christmas colour & wipe set${Number(order.packSize) === 1 ? '' : 's'}`
                 : `${order.packSize} magnets`;
             priceMeta.textContent = (typeof order.price === "number") ? "£" + order.price.toFixed(2) : "—";
             createdMeta.textContent = order.createdAt || "—";
@@ -315,7 +322,8 @@
 
       // NEW FUNCTION: Direct user back to the correct product page
       function restartOrder() {
-        if (confirm("This will start a new order. Your photos from this attempt won't be transferred.")) {
+        const noPhotos = currentEventTag === 'SANTA_LETTER' || currentEventTag === 'COLOUR_WIPE';
+        if (confirm(noPhotos ? "This will start a new order. Your choices from this attempt won't be carried over." : "This will start a new order. Your photos from this attempt won't be transferred.")) {
             if (currentEventTag === 'FRAMES') window.location.href = "/frames";
             else if (currentEventTag === 'VALENTINES') window.location.href = "/valentines";
             else if (currentEventTag === 'BINGO') window.location.href = "/bingo";
@@ -323,6 +331,7 @@
             else if (currentEventTag === 'SANTA_LETTER') window.location.href = "/santa-letter";
             else if (currentEventTag === 'BAUBLE_CARD') window.location.href = "/bauble-cards";
             else if (currentEventTag === 'MAGNET_CARD') window.location.href = "/magnet-cards";
+            else if (currentEventTag === 'COLOUR_WIPE') window.location.href = "/colour-and-wipe";
             else window.location.href = "/magnets";
         }
       }

@@ -11,7 +11,7 @@
 //   2) Optionally email the customer for printing/shipped/complete
 //   3) Return { success: true, order } as JSON
 
-import { ornamentDesignsText, santaLetterText, baubleCardText, magnetCardText, esc } from './_shared.js';
+import { ornamentDesignsText, santaLetterText, baubleCardText, magnetCardText, colourWipeText, esc } from './_shared.js';
 
 const CUSTOMER_STATUS_MESSAGES = {
   printing: {
@@ -179,6 +179,10 @@ function buildCustomerEmailHtml(order, status, messageDef) {
   // from the fixed whitelists (escaped like the bauble cards)
   const magnetCards = order.productType === 'magnet_card' ? magnetCardText(order.magnetCards) : "";
   const magnetCardLine = `${Number(order.packSize) || 1}× Christmas Magnet Card${magnetCards ? ` (${esc(magnetCards)})` : ""}`;
+  // Christmas colour & wipe orders: same - numeric count, design names from the fixed whitelist
+  // (escaped, as the product name and "Snowman & Presents" have ampersands)
+  const colourWipes = order.productType === 'colour_wipe' ? colourWipeText(order.colourWipeDesigns) : "";
+  const colourWipeLine = `${Number(order.packSize) || 1}× Christmas Colour &amp; Wipe Set${colourWipes ? ` (${esc(colourWipes)})` : ""}`;
 
   return `
   <div style="font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.6; color: #111;">
@@ -199,6 +203,8 @@ function buildCustomerEmailHtml(order, status, messageDef) {
       ? `<p><strong>Product:</strong> ${baubleLine}</p>`
       : order.productType === 'magnet_card'
       ? `<p><strong>Product:</strong> ${magnetCardLine}</p>`
+      : order.productType === 'colour_wipe'
+      ? `<p><strong>Product:</strong> ${colourWipeLine}</p>`
       : (order.packSize ? `<p><strong>Pack:</strong> ${order.packSize} items</p>` : "")
     }
     <p style="margin-top: 24px; font-size: 13px; color: #555;">

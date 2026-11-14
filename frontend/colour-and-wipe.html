@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magnetic Memories | Christmas Colour &amp; Wipe Sets</title>
+  <link rel="icon" href="/logo.png" type="image/png" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f3b2c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" href="/logo.png" />
+  <script src="/pwa.js" defer></script>
+  <meta name="description" content="Christmas Colour &amp; Wipe Sets — colour it in, wipe it clean, colour it again. A festive wipe-clean colouring piece with 3 dry-wipe pens, gift-bagged. Four designs, £10 each." />
+  <meta property="og:title" content="Christmas Colour &amp; Wipe Sets – Magnetic Memories" />
+  <meta property="og:description" content="Colour it in, wipe it clean, colour it again. Four festive designs with 3 dry-wipe pens — £10 each." />
+  <meta property="og:image" content="https://magnetic-memories.pages.dev/colour-and-wipe-og.jpg" />
+  <meta property="og:type" content="website" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Playfair Display', 'serif'] },
+          colors: {
+            background: "#fbf7f1", foreground: "#1c2b24",
+            primary: "#b4232a", "primary-foreground": "#ffffff",
+            secondary: "#f2ebdf", "secondary-foreground": "#3b342a",
+            border: "#e8dfcf", muted: "#f2ebdf", "muted-foreground": "#6f6758",
+            pine: "#0f3b2c", gold: "#c9a14a",
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { background-color: #fbf7f1; color: #1c2b24; -webkit-tap-highlight-color: transparent; }
+    .gold-glow { box-shadow: 0 6px 24px rgba(180, 35, 42, 0.16); }
+    .btn-gradient { background: linear-gradient(135deg, #b4232a, #d9483b); }
+    .gold-text { background: linear-gradient(120deg, #f5d98b, #c9a14a 55%, #f0cf7a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    /* basket.js only styles .basket-show once the basket is switched on - keep it hidden otherwise */
+    body:not(.mm-basket-mode) .basket-show { display: none; }
+
+    .piece { border-radius: 7px; box-shadow: 0 10px 22px rgba(60, 40, 10, .18), 0 1px 3px rgba(60, 40, 10, .15); }
+    .pick-flash { animation: pickFlash 1.5s ease-out; }
+    @keyframes pickFlash { 0% { box-shadow: 0 0 0 0 rgba(201, 161, 74, 0); } 18% { box-shadow: 0 0 0 5px rgba(201, 161, 74, .6); } 100% { box-shadow: 0 0 0 16px rgba(201, 161, 74, 0); } }
+
+    /* hero: the four designs fanned out, in falling snow */
+    .hero { background: radial-gradient(120% 90% at 50% 0%, #17573f 0%, #0f3b2c 55%, #0a2a1f 100%); }
+    .fan { position: absolute; top: 0; width: 30%; border-radius: 8px; box-shadow: 0 16px 34px rgba(0, 0, 0, .4); transform-origin: 50% 110%; }
+    .float { animation: float 6s ease-in-out infinite; }
+    .float-2 { animation: float 7s ease-in-out infinite; animation-delay: -2.5s; }
+    .float-3 { animation: float 6.5s ease-in-out infinite; animation-delay: -4s; }
+    .float-4 { animation: float 7.5s ease-in-out infinite; animation-delay: -1.2s; }
+    @keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+    .snow { position: absolute; top: -12px; border-radius: 9999px; background: #fff; opacity: .85; animation: fall linear infinite; pointer-events: none; }
+    @keyframes fall { 0% { transform: translate3d(0, -10px, 0); } 100% { transform: translate3d(18px, 560px, 0); } }
+    .twinkle { position: absolute; color: #f5d98b; animation: twinkle 2.8s ease-in-out infinite; pointer-events: none; }
+    @keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }
+    .fade-up { animation: fadeUp .6s ease both; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .float, .float-2, .float-3, .float-4, .snow, .twinkle, .fade-up, .pick-flash { animation: none !important; }
+      .snow { display: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-4">
+
+  <header class="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border">
+    <div class="flex items-center justify-between px-4 py-3 max-w-2xl mx-auto">
+      <a href="/" aria-label="Back to all products" class="w-10 h-10 rounded-full bg-secondary flex items-center justify-center hover:bg-secondary/80 transition-colors">
+        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+      </a>
+      <h1 class="font-serif text-lg font-semibold text-foreground">Colour &amp; Wipe Sets</h1>
+      <div class="w-10"></div>
+    </div>
+  </header>
+
+  <main class="container mx-auto px-4 py-6 max-w-2xl">
+
+    <!-- ── Landing (step 1 only) ── -->
+    <div id="landing" class="space-y-10 mb-10">
+
+      <section class="hero relative overflow-hidden rounded-3xl text-center px-5 pt-8 pb-8 shadow-xl fade-up" aria-label="Christmas colour and wipe sets">
+        <div id="snow" class="absolute inset-0 overflow-hidden" aria-hidden="true"></div>
+        <span class="twinkle text-lg" style="left:7%; top:10%; animation-delay:-.4s;" aria-hidden="true">✦</span>
+        <span class="twinkle text-sm" style="right:8%; top:8%; animation-delay:-1.6s;" aria-hidden="true">✦</span>
+        <span class="twinkle text-xs" style="left:14%; top:64%; animation-delay:-2.2s;" aria-hidden="true">✦</span>
+        <span class="twinkle text-base" style="right:12%; top:60%; animation-delay:-.9s;" aria-hidden="true">✦</span>
+
+        <div class="relative h-[152px] sm:h-[215px] max-w-md mx-auto" aria-hidden="true">
+          <img src="./cwipe-cocoa-sm.jpg" alt="" class="fan float" style="left:5%; width:27%; transform: rotate(-11deg) translateY(16px); z-index:1;" />
+          <img src="./cwipe-snowman-sm.jpg" alt="" class="fan float-4" style="left:24%; width:27%; transform: rotate(-3.5deg) translateY(3px); z-index:2;" />
+          <img src="./cwipe-elf-sm.jpg" alt="" class="fan float-2" style="left:47%; width:27%; transform: rotate(3.5deg) translateY(3px); z-index:3;" />
+          <img src="./cwipe-gingerbread-sm.jpg" alt="" class="fan float-3" style="left:67%; width:27%; transform: rotate(11deg) translateY(16px); z-index:2;" />
+        </div>
+
+        <div class="relative mt-6">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f5d98b] border border-[#c9a14a]/50 bg-white/5 rounded-full px-3 py-1">✨ New for Christmas</span>
+          <h2 class="font-serif text-white text-[2rem] leading-tight sm:text-5xl font-semibold mt-4">Christmas <span class="gold-text italic">Colour &amp; Wipe</span> Sets</h2>
+          <p class="text-emerald-50/85 text-sm sm:text-base mt-3 max-w-md mx-auto">Colour it in, wipe it clean, colour it again — a festive colouring set with three dry-wipe pens. Perfect for stockings.</p>
+          <div class="flex flex-wrap justify-center gap-2 mt-5 text-xs font-medium">
+            <a href="#builder" class="rounded-full bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 transition-colors">🖍️ 4 designs</a>
+            <a href="#inside" class="rounded-full bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 transition-colors">🧽 Wipe-clean pens</a>
+            <a href="#builder" class="rounded-full bg-[#c9a14a] hover:bg-[#d6b05a] text-[#1c2b24] px-3 py-1.5 font-semibold transition-colors">£10 each</a>
+          </div>
+          <a href="#builder" class="mt-6 inline-flex items-center gap-2 rounded-full bg-white text-pine font-semibold px-6 py-3 shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
+            Choose your sets <i data-lucide="arrow-down" class="w-4 h-4"></i>
+          </a>
+        </div>
+      </section>
+
+      <section id="inside" aria-labelledby="inside-title" class="scroll-mt-20 bg-white rounded-3xl border border-border shadow-sm overflow-hidden">
+        <div class="grid sm:grid-cols-2">
+          <button type="button" onclick="zoomShot(0)" aria-label="See the sets in their bags larger" class="block overflow-hidden group">
+            <img src="./cwipe-bags.jpg" alt="Two Christmas Colour and Wipe sets in their gift bags, each with a colouring piece and three pens" width="720" height="900" class="w-full h-full max-h-[360px] sm:max-h-none object-cover object-bottom transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
+          </button>
+          <div class="p-5 sm:p-6">
+            <h2 id="inside-title" class="font-serif text-2xl font-semibold">What's in each set</h2>
+            <ul class="mt-4 space-y-3 text-sm">
+              <li class="flex gap-3"><span class="w-8 h-8 rounded-full bg-[#fbf3df] flex items-center justify-center shrink-0">🎨</span><span><b>A wipe-clean colouring magnet</b><br><span class="text-muted-foreground">Glossy 2.5×3.5″ with a festive picture to colour.</span></span></li>
+              <li class="flex gap-3"><span class="w-8 h-8 rounded-full bg-[#fbeee9] flex items-center justify-center shrink-0">🖍️</span><span><b>3 dry-wipe pens</b><br><span class="text-muted-foreground">Each with a little eraser on the cap — wipe it clean and start again.</span></span></li>
+              <li class="flex gap-3"><span class="w-8 h-8 rounded-full bg-[#e7f1ec] flex items-center justify-center shrink-0">🎁</span><span><b>Gift-bagged</b><br><span class="text-muted-foreground">On a festive red or green backing card (colour varies), ready to give.</span></span></li>
+            </ul>
+            <p class="text-primary font-bold text-xl mt-5">£10 <span class="text-sm font-medium text-muted-foreground">per set</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-title">
+        <h2 id="gallery-title" class="font-serif text-2xl sm:text-3xl font-semibold text-center">See them up close</h2>
+        <div id="gallery" class="grid grid-cols-2 gap-3 mt-5"></div>
+      </section>
+
+      <div id="builder" class="text-center scroll-mt-20 pt-2">
+        <h2 class="font-serif text-2xl sm:text-3xl font-semibold">Choose your sets</h2>
+        <p class="text-sm text-muted-foreground mt-1">Pick any mix of designs — £10 a set, up to 10 per order.</p>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-center gap-2 mb-8" id="step-indicator"></div>
+
+    <!-- STEP 1: Sets -->
+    <div id="step-1" class="space-y-4">
+      <div id="designs" class="grid grid-cols-2 gap-3"></div>
+      <p id="max-note" class="hidden text-center text-xs text-muted-foreground">That's the most for one order (10). Need more? Place a second order<span class="basket-show"> — or add these to your basket first</span>.</p>
+      <p id="subtotal" class="text-center text-sm text-muted-foreground" aria-live="polite"></p>
+    </div>
+
+    <!-- STEP 2: Delivery -->
+    <div id="step-2" class="text-center space-y-6 hidden">
+      <div>
+        <h2 class="font-serif text-2xl sm:text-3xl font-semibold mb-2">Delivery Method</h2>
+        <p class="text-muted-foreground text-sm">Choose collection for free or have it delivered for just £3.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md mx-auto">
+        <button onclick="setDelivery('GI_COLLECT')" id="del-collect" class="p-6 rounded-xl border-2 transition-all duration-300 text-left bg-white border-border hover:border-primary/40">
+          <i data-lucide="package" class="w-8 h-8 mb-3 text-muted-foreground" id="icon-collect"></i>
+          <p class="font-semibold text-foreground">Collection</p>
+          <p class="text-xs text-muted-foreground mt-1">Atlantic Suites</p>
+          <p class="text-sm font-semibold text-primary mt-2">Free</p>
+        </button>
+        <button onclick="setDelivery('GI_DELIVER')" id="del-deliver" class="p-6 rounded-xl border-2 transition-all duration-300 text-left bg-white border-border hover:border-primary/40">
+          <i data-lucide="truck" class="w-8 h-8 mb-3 text-muted-foreground" id="icon-deliver"></i>
+          <p class="font-semibold text-foreground">Delivery</p>
+          <p class="text-xs text-muted-foreground mt-1">Gibraltar only</p>
+          <p class="text-sm font-semibold text-primary mt-2">£3.00</p>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Contact -->
+    <div id="step-3" class="text-center space-y-6 hidden">
+      <div>
+        <h2 class="font-serif text-2xl sm:text-3xl font-semibold mb-2">Your Contact Details</h2>
+        <p class="text-muted-foreground text-sm">So we can send you updates about your order.</p>
+      </div>
+      <div class="max-w-sm mx-auto space-y-5 text-left">
+        <div class="space-y-2">
+          <label for="email" class="text-foreground flex items-center gap-2 text-sm font-medium"><i data-lucide="mail" class="w-4 h-4 text-primary"></i> Email Address</label>
+          <input type="email" id="email" placeholder="you@example.com" oninput="checkContact()" class="w-full p-3 rounded-lg bg-white border border-border focus:outline-none focus:ring-2 focus:ring-primary" />
+        </div>
+        <div class="space-y-2">
+          <label for="phone" class="text-foreground flex items-center gap-2 text-sm font-medium"><i data-lucide="phone" class="w-4 h-4 text-primary"></i> Phone Number</label>
+          <input type="tel" id="phone" placeholder="+44 7XXX XXXXXX" oninput="checkContact()" class="w-full p-3 rounded-lg bg-white border border-border focus:outline-none focus:ring-2 focus:ring-primary" />
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 4: Review -->
+    <div id="step-4" class="text-center space-y-6 hidden">
+      <div>
+        <div class="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4 text-3xl">🖍️</div>
+        <h2 class="font-serif text-2xl sm:text-3xl font-semibold mb-2">Review Your Order</h2>
+        <p class="text-muted-foreground text-sm">Make sure everything looks perfect before submitting.</p>
+      </div>
+
+      <div id="review-items" class="space-y-3 text-left"></div>
+
+      <div class="max-w-xs mx-auto space-y-3 text-left text-sm bg-white p-5 rounded-2xl border border-border shadow-sm">
+        <div class="flex items-center justify-between border-b pb-2">
+          <span class="font-medium text-muted-foreground" id="sum-items">Sets</span>
+          <span class="font-bold" id="sum-items-price">£0.00</span>
+        </div>
+        <div class="flex items-center justify-between border-b pb-2" id="sum-discount-row" style="display:none;">
+          <span class="font-medium text-green-600" id="sum-discount-label">Discount</span>
+          <span class="font-bold text-green-600" id="sum-discount-amt">-£0.00</span>
+        </div>
+        <div class="flex items-center justify-between border-b pb-2">
+          <span class="font-medium text-muted-foreground" id="sum-delivery">Delivery</span>
+          <span class="font-bold" id="sum-delivery-price">£0.00</span>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <span class="font-bold text-lg">Total</span>
+          <span class="font-bold text-lg text-primary" id="sum-total">£0.00</span>
+        </div>
+      </div>
+
+      <div class="max-w-xs mx-auto mt-4">
+        <div class="flex gap-2">
+          <input id="cw-promo" type="text" placeholder="Promo code" class="flex-1 p-2.5 rounded-lg bg-white border border-border text-center uppercase text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+          <button type="button" onclick="applyPromo()" class="px-4 rounded-lg bg-secondary font-semibold text-sm">Apply</button>
+        </div>
+        <p id="cw-promo-msg" class="text-xs mt-2" style="display:none;"></p>
+      </div>
+    </div>
+
+    <div class="flex justify-between items-center mt-10 border-t border-border -mx-4 px-4" style="position:sticky; bottom:0; z-index:8100; background:#fbf7f1; padding-top:0.85rem; padding-bottom:max(0.85rem, env(safe-area-inset-bottom));">
+      <button onclick="goBack()" id="btn-back" class="text-muted-foreground hover:text-foreground font-medium flex items-center gap-2 disabled:opacity-0 transition-opacity">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i> Back
+      </button>
+      <div class="flex gap-3 items-center">
+        <button id="basket-btn-cw" onclick="submitOrder({addToBasket:true})" class="basket-show mm-hide px-5 py-2.5 rounded-lg font-medium transition-all" style="background:#59c9a5; color:#000;">
+          🛒 Add to Basket
+        </button>
+        <button onclick="goNext()" id="btn-next" disabled class="btn-gradient px-6 py-2.5 rounded-lg text-white font-medium hover:opacity-90 disabled:opacity-50 transition-all flex items-center gap-2">
+          Continue <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <div id="zoom" class="fixed inset-0 z-[8700] hidden items-center justify-center bg-black/80 p-4" onclick="if (event.target === this) closeZoom()" role="dialog" aria-modal="true" aria-label="Photo">
+    <div class="relative w-full max-w-md">
+      <button type="button" onclick="closeZoom()" aria-label="Close" class="absolute -top-3 -right-3 z-10 w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <img id="zoom-img" src="" alt="" class="w-full max-h-[72vh] object-contain rounded-2xl shadow-2xl bg-white" />
+      <div class="flex items-center justify-between gap-3 mt-3">
+        <p id="zoom-cap" class="text-white font-semibold text-sm min-w-0"></p>
+        <button id="zoom-cta" type="button" class="shrink-0 rounded-full bg-white text-pine font-semibold px-4 py-2.5 text-sm shadow hover:bg-[#fbf3df] transition-colors"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    // ── Product data. Keys must match COLOUR_WIPE_DESIGNS in functions/api/_shared.js ──
+    const DESIGNS = {
+      cocoa: { label: 'Hot Chocolate Snowman', emoji: '☕' },
+      elf: { label: 'Christmas Tree Elf', emoji: '🎄' },
+      gingerbread: { label: 'Gingerbread House', emoji: '🏠' },
+      snowman: { label: 'Snowman & Presents', emoji: '⛄' },
+    };
+    const DESIGN_KEYS = ['cocoa', 'elf', 'gingerbread', 'snowman'];
+    // Keep in sync with COLOUR_WIPE_PRICE / COLOUR_WIPE_MAX in functions/api/_shared.js (the server charges those)
+    const PRICE_EACH = 10.00;
+    const MAX_SETS = 10;
+    const SHOTS = [
+      ['./cwipe-bags.jpg', null, 'Two sets in their gift bags'],
+      ['./cwipe-spread.jpg', null, 'Three colouring pieces with dry-wipe pens'],
+      ['./cwipe-bag-snowman.jpg', 'snowman', 'The Snowman & Presents set in its bag'],
+      ['./cwipe-bag-elf.jpg', 'elf', 'The Christmas Tree Elf set in its bag'],
+    ];
+    const LABELS = ['Sets', 'Delivery', 'Contact', 'Review'];
+    const TOTAL_STEPS = 4;
+    const money = (v) => '£' + v.toFixed(2);
+    const isDesign = (k) => DESIGN_KEYS.includes(k);
+
+    // ── Hero snow + gallery ──
+    (function landing() {
+      let html = '';
+      for (let i = 0; i < 30; i++) {
+        const sz = 2 + Math.random() * 3.5;
+        html += `<span class="snow" style="left:${Math.random() * 100}%; width:${sz}px; height:${sz}px; opacity:${0.35 + Math.random() * 0.55}; animation-duration:${7 + Math.random() * 9}s; animation-delay:${-Math.random() * 14}s;"></span>`;
+      }
+      document.getElementById('snow').innerHTML = html;
+      document.getElementById('gallery').innerHTML = SHOTS.slice(1).concat([SHOTS[0]]).map(([src, d, alt]) => {
+        const n = SHOTS.findIndex(s => s[0] === src);
+        return `
+        <button type="button" onclick="zoomShot(${n})" class="group block w-full text-left bg-white rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md hover:border-primary/30 transition-all">
+          <span class="block overflow-hidden"><img src="${src}" alt="${alt}" class="w-full h-auto aspect-[4/5] object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" /></span>
+          <span class="flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold text-center">${d ? DESIGNS[d].label : alt} <i data-lucide="maximize-2" class="w-3 h-3 text-muted-foreground shrink-0"></i></span>
+        </button>`;
+      }).join('');
+    })();
+
+    // ── Order state: how many sets of each design ──
+    let state = {
+      step: 1,
+      counts: { cocoa: 0, elf: 0, gingerbread: 0, snowman: 0 },
+      delivery: null,
+      email: '',
+      phone: '',
+      voucherCode: '', discountPct: 0, voucherValue: 0
+    };
+    let submitting = false;
+    const total = () => DESIGN_KEYS.reduce((s, k) => s + state.counts[k], 0);
+    const price = () => total() * PRICE_EACH;
+    const ready = () => total() >= 1 && total() <= MAX_SETS;
+    // the order as one design per set, e.g. ['elf', 'elf', 'gingerbread']
+    const designList = () => DESIGN_KEYS.flatMap(k => Array(state.counts[k]).fill(k));
+
+    // ?design=cocoa|elf|gingerbread|snowman starts with one of that design (homepage / social links)
+    (function preselect() {
+      const d = new URLSearchParams(location.search).get('design');
+      if (isDesign(d)) state.counts[d] = 1;
+    })();
+
+    window.applyPromo = async () => {
+      const code = document.getElementById('cw-promo').value.trim();
+      const msg = document.getElementById('cw-promo-msg');
+      if (!code) { msg.style.display = 'block'; msg.style.color = '#dc2626'; msg.textContent = 'Enter a code first'; return; }
+      try {
+        const res = await fetch('/api/voucher-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+        const data = await res.json();
+        msg.style.display = 'block';
+        if (data.valid) {
+          state.voucherCode = data.code;
+          state.discountPct = data.percent || 0;
+          state.voucherValue = data.percent ? 0 : (Number(data.value) || 0);   // gift voucher balance (£)
+          msg.style.color = '#16a34a';
+          msg.textContent = data.percent ? `${data.percent}% off applied! 🎄` : `Voucher applied! −${money(state.voucherValue)}`;
+          document.getElementById('cw-promo').disabled = true;
+          buildReview();
+        } else {
+          state.voucherCode = '';
+          state.discountPct = 0; state.voucherValue = 0;
+          msg.style.color = '#dc2626';
+          msg.textContent = data.error || 'Invalid code';
+        }
+      } catch (e) { msg.style.display = 'block'; msg.style.color = '#dc2626'; msg.textContent = 'Error checking code'; }
+    };
+
+    function render() {
+      document.getElementById('landing').classList.toggle('hidden', state.step !== 1);
+      let indHtml = '';
+      for (let i = 1; i <= TOTAL_STEPS; i++) {
+        const isCompleted = i < state.step, isActive = i === state.step;
+        let cls = "bg-secondary text-muted-foreground";
+        if (isCompleted) cls = "bg-primary text-white";
+        if (isActive) cls = "btn-gradient text-white gold-glow scale-110";
+        indHtml += `
+          <div class="flex items-center gap-1.5">
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium transition-all ${cls}">
+                ${isCompleted ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : i}
+              </div>
+              <span class="text-[10px] hidden sm:block ${isActive ? 'text-primary font-medium' : 'text-muted-foreground'}">${LABELS[i - 1]}</span>
+            </div>
+            ${i < TOTAL_STEPS ? `<div class="w-6 sm:w-10 h-px mb-4 ${isCompleted ? 'bg-primary' : 'bg-border'}"></div>` : ''}
+          </div>`;
+      }
+      document.getElementById('step-indicator').innerHTML = indHtml;
+
+      for (let s = 1; s <= TOTAL_STEPS; s++)
+        document.getElementById(`step-${s}`).classList.toggle('hidden', state.step !== s);
+
+      document.getElementById('btn-back').disabled = state.step === 1;
+
+      let canNext = false;
+      if (state.step === 1) canNext = ready();
+      if (state.step === 2) canNext = !!state.delivery;
+      if (state.step === 3) canNext = state.email.includes('@') && state.phone.length > 5;
+      if (state.step === 4) canNext = true;
+
+      const btnNext = document.getElementById('btn-next');
+      btnNext.disabled = !canNext;
+      btnNext.innerHTML = state.step === TOTAL_STEPS
+        ? '<i data-lucide="sparkles" class="w-4 h-4"></i> Submit Order'
+        : 'Continue <i data-lucide="arrow-right" class="w-4 h-4"></i>';
+
+      const bb = document.getElementById('basket-btn-cw');
+      if (bb) bb.classList.toggle('mm-hide', !ready());
+
+      lucide.createIcons();
+    }
+
+    // ── Step 1: one tile per design, with a −/+ counter ──
+    function renderDesigns() {
+      const n = total(), full = n >= MAX_SETS;
+      document.getElementById('designs').innerHTML = DESIGN_KEYS.map(k => {
+        const d = DESIGNS[k], c = state.counts[k];
+        return `
+        <div data-design="${k}" class="bg-white rounded-3xl border-2 ${c ? 'border-primary gold-glow' : 'border-border'} overflow-hidden shadow-sm transition-all">
+          <button type="button" onclick="zoomDesign('${k}')" aria-label="See the ${d.label} design larger" class="relative block w-full bg-[#f6efe3] px-[16%] pt-4 pb-3 group">
+            <img src="./cwipe-${k}.jpg" alt="${d.label} colouring design" width="600" height="840" class="piece w-full h-auto transition-transform duration-300 group-hover:-translate-y-0.5" loading="lazy" />
+            ${c ? `<span class="absolute top-2 right-2 min-w-6 h-6 px-1.5 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center shadow">×${c}</span>` : ''}
+          </button>
+          <div class="p-3">
+            <p class="font-semibold text-sm leading-tight">${d.emoji} ${d.label}</p>
+            <p class="text-[11px] text-muted-foreground mt-0.5">${money(PRICE_EACH)} a set</p>
+            ${c ? `
+            <div class="mt-2.5 flex items-center justify-between rounded-full border-2 border-primary bg-primary/5 p-0.5" role="group" aria-label="${d.label}: ${c} set${c === 1 ? '' : 's'}">
+              <button type="button" data-k="${k}-minus" onclick="step('${k}', -1)" aria-label="One fewer ${d.label} (${c} in your order)" class="w-8 h-8 rounded-full bg-white text-primary flex items-center justify-center shadow-sm hover:bg-primary hover:text-white transition-colors"><i data-lucide="minus" class="w-4 h-4"></i></button>
+              <span class="font-bold text-sm">${c}</span>
+              <button type="button" data-k="${k}-plus" onclick="step('${k}', 1)" aria-label="${full ? `Order is full (10 max) — ${c} ${d.label}` : `One more ${d.label} (${c} in your order)`}" aria-disabled="${full}" class="w-8 h-8 rounded-full bg-white text-primary flex items-center justify-center shadow-sm transition-colors ${full ? 'opacity-40 cursor-not-allowed' : 'hover:bg-primary hover:text-white'}"><i data-lucide="plus" class="w-4 h-4"></i></button>
+            </div>` : `
+            <button type="button" data-k="${k}-add" onclick="step('${k}', 1)" aria-disabled="${full}" aria-label="${full ? `Order is full (10 max)` : `Add ${d.label}`}" class="mt-2.5 w-full rounded-full border-2 border-gold/60 text-[#8a6a1f] font-semibold text-sm py-1.5 transition-colors flex items-center justify-center gap-1 ${full ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#fbf3df]'}"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Add</button>`}
+          </div>
+        </div>`;
+      }).join('');
+      document.getElementById('max-note').classList.toggle('hidden', !full);
+      document.getElementById('subtotal').innerHTML = n
+        ? `${n} set${n === 1 ? '' : 's'} · <b class="text-foreground">${money(price())}</b>`
+        : 'Tap <b class="text-foreground">Add</b> on the designs you’d like';
+      lucide.createIcons();
+    }
+    // after a re-render, put focus back on the matching control (keyboard / screen readers)
+    function refocus(k, pressed = 'plus') {
+      const which = state.counts[k] === 0 ? 'add' : pressed;
+      document.querySelector(`#designs [data-k="${k}-${which}"]`)?.focus({ preventScroll: true });
+    }
+    window.step = (k, by) => {
+      if (submitting || state.step !== 1 || !isDesign(k)) return;
+      const next = state.counts[k] + by;
+      if (next < 0 || (by > 0 && total() >= MAX_SETS)) return;
+      state.counts[k] = next;
+      renderDesigns(); render(); refocus(k, by < 0 ? 'minus' : 'plus');
+    };
+    // from the gallery: add one of that design (if there's room) and take you to it
+    function pickDesign(k) {
+      if (submitting || state.step !== 1 || !isDesign(k)) return;
+      if (state.counts[k] === 0 && total() < MAX_SETS) state.counts[k] = 1;
+      renderDesigns(); render();
+      const tile = document.querySelector(`#designs [data-design="${k}"]`);
+      if (!tile) return;
+      tile.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      tile.classList.remove('pick-flash'); void tile.offsetWidth; tile.classList.add('pick-flash');
+      refocus(k);
+    }
+
+    // ── Lightbox: gallery photos and the design pictures open large ──
+    let zoomReturn = null;
+    function openZoom(src, alt, cap, ctaText, ctaFn) {
+      zoomReturn = document.activeElement;
+      const img = document.getElementById('zoom-img'); img.src = src; img.alt = alt;
+      document.getElementById('zoom-cap').textContent = cap;
+      const cta = document.getElementById('zoom-cta');
+      cta.textContent = ctaText;
+      cta.onclick = () => { closeZoom(false); ctaFn(); };
+      const z = document.getElementById('zoom');
+      z.classList.remove('hidden'); z.classList.add('flex');
+      cta.focus();
+    }
+    const roomLeft = () => total() < MAX_SETS;
+    function toBuilder() {
+      document.getElementById('builder').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      document.querySelector('#designs [data-k$="-add"], #designs [data-k$="-plus"]')?.focus({ preventScroll: true });
+    }
+    window.zoomShot = (n) => {
+      const s = SHOTS[n]; if (!s) return;
+      const [src, d, alt] = s;
+      if (d) openZoom(src, alt, `${DESIGNS[d].emoji} ${DESIGNS[d].label}`,
+        state.counts[d] ? 'See it in your order →' : roomLeft() ? 'Choose this design →' : 'Order is full (10 max)', () => pickDesign(d));
+      else openZoom(src, alt, alt, 'Choose your designs →', toBuilder);
+    };
+    window.zoomDesign = (k) => {
+      if (!isDesign(k)) return;
+      const d = DESIGNS[k];
+      openZoom(`./cwipe-${k}.jpg`, `${d.label} colouring design`, `${d.emoji} ${d.label}`,
+        !roomLeft() ? 'Order is full (10 max)' : state.counts[k] ? 'Add another →' : 'Add this design →',
+        () => { if (roomLeft()) step(k, 1); else pickDesign(k); });
+    };
+    window.closeZoom = (restore = true) => {
+      const z = document.getElementById('zoom');
+      if (z.classList.contains('hidden')) return;
+      z.classList.add('hidden'); z.classList.remove('flex');
+      if (restore && zoomReturn && zoomReturn.isConnected) zoomReturn.focus({ preventScroll: true });
+      zoomReturn = null;
+    };
+    // keep Tab inside the open lightbox (close ↔ choose); Escape closes it
+    document.getElementById('zoom').addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const f = [...document.querySelectorAll('#zoom button')], i = f.indexOf(document.activeElement);
+      e.preventDefault();
+      f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
+
+    // ── Options ──
+    window.setDelivery = (val) => {
+      state.delivery = val;
+      const act = "border-primary bg-primary/5 gold-glow", inact = "bg-white border-border";
+      document.getElementById('del-collect').className = `p-6 rounded-xl border-2 transition-all duration-300 text-left ${val === 'GI_COLLECT' ? act : inact}`;
+      document.getElementById('del-deliver').className = `p-6 rounded-xl border-2 transition-all duration-300 text-left ${val === 'GI_DELIVER' ? act : inact}`;
+      document.getElementById('icon-collect').classList.toggle('text-primary', val === 'GI_COLLECT');
+      document.getElementById('icon-deliver').classList.toggle('text-primary', val === 'GI_DELIVER');
+      render();
+    };
+    window.checkContact = () => {
+      state.email = document.getElementById('email').value.trim();
+      state.phone = document.getElementById('phone').value.trim();
+      render();
+    };
+
+    function buildReview() {
+      const isDel = state.delivery === 'GI_DELIVER', p = price(), n = total();
+      document.getElementById('review-items').innerHTML = DESIGN_KEYS.filter(k => state.counts[k]).map(k => `
+        <div class="bg-white border border-border rounded-2xl p-3 flex items-center gap-3">
+          <img src="./cwipe-${k}-sm.jpg" alt="" class="w-12 h-[67px] object-cover rounded-[4px] border border-border shrink-0" />
+          <div class="flex-1 min-w-0 text-sm">
+            <p class="font-semibold">${DESIGNS[k].emoji} ${DESIGNS[k].label}</p>
+            <p class="text-xs text-muted-foreground mt-0.5">${state.counts[k]} × ${money(PRICE_EACH)} · colouring magnet + 3 wipe-clean pens</p>
+          </div>
+          <p class="font-semibold text-sm">${money(state.counts[k] * PRICE_EACH)}</p>
+        </div>`).join('');
+      document.getElementById('sum-items').innerText = `${n} colour & wipe set${n === 1 ? '' : 's'}`;
+      document.getElementById('sum-items-price').innerText = money(p);
+      // same maths as functions/api/checkout.js: percent codes, or a gift voucher's balance (up to the price)
+      const discount = state.discountPct ? Math.round(p * state.discountPct) / 100 : Math.min(p, state.voucherValue || 0);
+      const dRow = document.getElementById('sum-discount-row');
+      if (discount > 0) {
+        dRow.style.display = 'flex';
+        document.getElementById('sum-discount-label').innerText = `Discount (${state.voucherCode})`;
+        document.getElementById('sum-discount-amt').innerText = `-${money(discount)}`;
+      } else { dRow.style.display = 'none'; }
+      document.getElementById('sum-delivery').innerText = isDel ? 'Delivery' : 'Collection';
+      document.getElementById('sum-delivery-price').innerText = isDel ? '£3.00' : 'Free';
+      document.getElementById('sum-total').innerText = money(p - discount + (isDel ? 3 : 0));
+      window.mmBasketPrefill = { email: state.email, phone: state.phone, shipping: state.delivery };
+    }
+
+    window.goBack = () => {
+      if (submitting || state.step <= 1) return;
+      state.step--; render();
+      if (state.step === 1) document.getElementById('builder').scrollIntoView(); else window.scrollTo({ top: 0 });
+    };
+    window.goNext = () => {
+      if (state.step < TOTAL_STEPS) {
+        state.step++;
+        if (state.step === TOTAL_STEPS) buildReview();
+        render();
+        window.scrollTo({ top: 0 });
+      } else submitOrder();
+    };
+
+    async function submitOrder(opts = {}) {
+      const { addToBasket = false } = opts;
+      if (submitting || !ready()) return;
+      const btn = addToBasket ? document.getElementById('basket-btn-cw') : document.getElementById('btn-next');
+
+      if (!addToBasket && window.mmBasket?.isEnabled() && window.mmBasket?.getCount() > 0) {
+        const count = window.mmBasket.getCount();
+        if (confirm(`You have ${count} item${count > 1 ? 's' : ''} in your basket. Add this to your basket and pay for everything together?`)) {
+          submitOrder({ addToBasket: true }); return;
+        }
+      }
+
+      submitting = true;
+      btn.disabled = true;
+      btn.innerHTML = addToBasket ? 'Adding...' : '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Processing...';
+
+      try {
+        const designs = designList(), n = designs.length;
+        const payload = {
+          email: addToBasket ? 'basket@draft.local' : state.email,
+          phone: addToBasket ? '00000000000' : state.phone,
+          socialPermission: false,   // nothing personal to share - there's no photo
+          shippingMethod: addToBasket ? 'GI_COLLECT' : state.delivery,
+          productType: 'colour_wipe',
+          packSize: n,
+          colourWipeDesigns: designs,
+          basketDraft: addToBasket || undefined
+        };
+        const res = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || "We couldn't create your order — please try again."); }
+        const { orderId } = await res.json();
+
+        if (addToBasket) {
+          window.mmBasket.add(orderId, `🖍️ Colour & Wipe Set${n > 1 ? 's ×' + n : ''}`, price());
+          btn.innerHTML = '🛒 Added!';
+          setTimeout(() => { btn.disabled = false; btn.innerHTML = '🛒 Add to Basket'; }, 2000);
+          submitting = false;
+          return;
+        }
+
+        btn.innerText = "Redirecting...";
+        const ckRes = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, email: state.email, country: state.delivery, productType: 'colour_wipe', voucherCode: state.voucherCode || undefined }) });
+        const { checkoutUrl } = ckRes.ok ? await ckRes.json() : {};
+        if (!checkoutUrl) throw new Error("Couldn't start checkout. Your order is saved — please try again.");
+        window.location.href = checkoutUrl;
+      } catch (e) {
+        console.error(e);
+        alert(e.message || "Error creating order. Please try again.");
+        submitting = false;
+        btn.disabled = false;
+        if (addToBasket) btn.innerHTML = '🛒 Add to Basket';
+        render();
+      }
+    }
+
+    // back from Stripe with the Back button (page restored from cache): allow submitting again
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { submitting = false; render(); } });
+
+    renderDesigns();
+    render();
+  </script>
+  <script src="./basket.js"></script>
+</body>
+</html>

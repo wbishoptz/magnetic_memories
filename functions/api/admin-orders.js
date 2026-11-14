@@ -57,6 +57,7 @@ export async function onRequest({ request, env }) {
             santaLetters: o.santaLetters || undefined,
             baubleCards: o.baubleCards || undefined,
             magnetCards: o.magnetCards || undefined,
+            colourWipeDesigns: o.colourWipeDesigns || undefined,
             mothersPackage: o.mothersPackage,
             event: o.event,
             eventId: o.eventId,

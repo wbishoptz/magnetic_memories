@@ -8,6 +8,7 @@ import {
   santaLetterItems, santaLetterTotal, santaLetterText,
   BAUBLE_CARD_PRICES, baubleCardItems, baubleCardText,
   magnetCardItems, magnetCardTotal, magnetCardText, magnetCardFrames,
+  colourWipeItems, colourWipeTotal, colourWipeText,
   cleanVoucherCode, voucherBalance, holdVoucher, releaseVoucherHolds,
   jsonResponse,
   sendPaidEmail, sendBingoEmail, sendAdminEmail, sendPaidTelegram
@@ -124,6 +125,16 @@ export async function onRequestPost({ request, env }) {
       productName = size === 1 ? 'Christmas Magnet Card' : `${size} Christmas Magnet Cards`;
       productDesc = 'Your photo on a large 2.5×3.5″ magnet on a Christmas card' + (text ? ' — ' + text : '')
         + (frames ? ` (incl. ${frames} frame${frames === 1 ? '' : 's'})` : '');
+    } else if (productType === 'colour_wipe') {
+      const size = Number(packSizeRaw);
+      // £10.00 a set, priced from the stored designs (which must still match the pack size)
+      const designs = colourWipeItems(kvOrder?.colourWipeDesigns, size);
+      price = colourWipeTotal(designs);
+      // Never send a £0 / missing price to Stripe (or open a session for a missing order)
+      if (!kvOrder || !price) return jsonResponse({ error: "Invalid colour & wipe order." }, 400);
+      const text = colourWipeText(designs);
+      productName = size === 1 ? 'Christmas Colour & Wipe Set' : `${size} Christmas Colour & Wipe Sets`;
+      productDesc = (text ? text + ' — ' : '') + 'wipe-clean colouring with 3 pens';
     } else if (productType === 'large_magnet') {
       const size = Number(packSizeRaw);
       price = LARGE_MAGNET_PRICES[size] || 0;
