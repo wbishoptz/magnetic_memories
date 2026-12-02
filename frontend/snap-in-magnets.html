@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magnetic Memories | Christmas Snap-In Magnets</title>
+  <link rel="icon" href="/logo.png" type="image/png" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f3b2c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" href="/logo.png" />
+  <script src="/pwa.js" defer></script>
+  <meta name="description" content="Your photo on a 58mm magnet that snaps into a hanging Christmas bauble, and pops out again for the fridge. Three frame colours, eight cards. 2 for £10, 3 for £15." />
+  <meta property="og:title" content="Christmas Snap-In Magnets – Magnetic Memories" />
+  <meta property="og:description" content="Your photo in a bauble for the tree, then on the fridge all year. From £5, or 2 for £10 with Christmas cards included." />
+  <meta property="og:image" content="https://magnetic-memories.pages.dev/snap-in-magnets-og.jpg" />
+  <meta property="og:type" content="website" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.js"></script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Playfair Display', 'serif'] },
+          colors: {
+            background: "#fbf7f1", foreground: "#1c2b24",
+            primary: "#b4232a", "primary-foreground": "#ffffff",
+            secondary: "#f2ebdf", "secondary-foreground": "#3b342a",
+            border: "#e8dfcf", muted: "#f2ebdf", "muted-foreground": "#6f6758",
+            pine: "#0f3b2c", gold: "#c9a14a",
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { background-color: #fbf7f1; color: #1c2b24; -webkit-tap-highlight-color: transparent; }
+    .gold-glow { box-shadow: 0 6px 24px rgba(180, 35, 42, 0.16); }
+    .btn-gradient { background: linear-gradient(135deg, #b4232a, #d9483b); }
+    .gold-text { background: linear-gradient(120deg, #f5d98b, #c9a14a 55%, #f0cf7a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 8600; display: none; align-items: center; justify-content: center; }
+    .modal-content { background: white; padding: 20px; border-radius: 20px; width: 90%; max-width: 400px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+    .crop-box { height: min(320px, 46vh); width: 100%; background: #f0f0f0; border-radius: 12px; margin: 14px 0 12px; overflow: hidden; }
+    .crop-box img { display: block; max-width: 100%; }
+    /* a phone held sideways: photo on the left, buttons on the right */
+    @media (max-height: 480px) and (min-width: 520px) {
+      .modal-content { display: grid; grid-template-columns: minmax(0, 1fr) 210px; grid-template-rows: auto auto 1fr auto; column-gap: 16px; max-width: 680px; padding: 12px; }
+      .crop-box { grid-column: 1; grid-row: 1 / span 4; margin: 0; height: calc(100vh - 44px); height: calc(100dvh - 44px); min-height: 150px; }
+      .modal-content > :not(.crop-box) { grid-column: 2; }
+      .modal-content > .crop-zoom { align-self: center; }
+    }
+    #crop-modal .cropper-view-box, #crop-modal .cropper-face { border-radius: 50%; }
+    #crop-modal .cropper-view-box { outline: 0; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #b4232a; }
+    button:focus-visible, a:focus-visible, .crop-box:focus-visible, input:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+    .hero a:focus-visible, #zoom button:focus-visible { outline-color: #f5d98b; }
+    h2:focus { outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    svg.orn.max-h-\[70vh\] { max-height: 70vh; width: auto; max-width: 100%; margin: 0 auto; border-radius: 12px; }
+    /* basket.js only styles .basket-show once the basket is switched on - keep it hidden otherwise */
+    body:not(.mm-basket-mode) .basket-show { display: none; }
+    /* phones: the floating Basket button sits above the price bar (it would be hidden behind it), once there's something in it */
+    @media (max-width: 880px) {
+      #mm-float-btn { bottom: calc(var(--bar-h, 130px) + 10px) !important; }
+      #mm-float-btn:not(:has(#mm-float-badge[style*="flex"])) { display: none !important; }
+    }
+
+    /* the live preview: card + frame + the customer's photo */
+    svg.orn { display: block; width: 100%; height: auto; overflow: visible; }
+    .card-pop { filter: drop-shadow(0 10px 20px rgba(60, 40, 10, .18)); }
+    .bauble-pop { filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .38)); }
+    .chip-pop { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .22)); }
+    .pick-flash { animation: pickFlash 1.5s ease-out; }
+    @keyframes pickFlash { 0% { box-shadow: 0 0 0 0 rgba(201, 161, 74, 0); } 18% { box-shadow: 0 0 0 5px rgba(201, 161, 74, .6); } 100% { box-shadow: 0 0 0 16px rgba(201, 161, 74, 0); } }
+
+    /* hero: three baubles hanging on gold strings, swinging, in falling snow */
+    .hero { background: radial-gradient(120% 90% at 50% 0%, #17573f 0%, #0f3b2c 55%, #0a2a1f 100%); }
+    .hang { transform-origin: 50% 0; animation: swing 4.6s ease-in-out infinite; }
+    .hang:nth-child(2) { animation-duration: 5.2s; animation-delay: -1.3s; }
+    .hang:nth-child(3) { animation-duration: 4.2s; animation-delay: -2.1s; }
+    @keyframes swing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+    .string { width: 1.5px; margin: 0 auto; background: linear-gradient(#e9c97a, #c9a14a); }
+    .snow { position: absolute; top: -12px; border-radius: 9999px; background: #fff; opacity: .85; animation: fall linear infinite; pointer-events: none; }
+    @keyframes fall { 0% { transform: translate3d(0, -10px, 0); } 100% { transform: translate3d(18px, 560px, 0); } }
+    .twinkle { position: absolute; color: #f5d98b; animation: twinkle 2.8s ease-in-out infinite; pointer-events: none; }
+    @keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }
+    .fade-up { animation: fadeUp .6s ease both; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hang, .snow, .twinkle, .fade-up, .pick-flash { animation: none !important; }
+      .snow { display: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-4">
+
+  <header class="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border">
+    <div class="flex items-center justify-between px-4 py-3 max-w-2xl mx-auto">
+      <a href="/" aria-label="Back to all products" class="w-10 h-10 rounded-full bg-secondary flex items-center justify-center hover:bg-secondary/80 transition-colors">
+        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+      </a>
+      <h1 class="font-serif text-lg font-semibold text-foreground">Snap-In Magnets</h1>
+      <div class="w-10"></div>
+    </div>
+  </header>
+
+  <main class="container mx-auto px-4 py-6 max-w-2xl">
+
+    <!-- ── Landing (step 1 only) ── -->
+    <div id="landing" class="space-y-10 mb-10">
+
+      <section class="hero relative overflow-hidden rounded-3xl text-center px-5 pt-0 pb-8 shadow-xl fade-up" aria-label="Christmas snap-in magnets">
+        <div id="snow" class="absolute inset-0 overflow-hidden" aria-hidden="true"></div>
+        <span class="twinkle text-lg" style="left:6%; top:44%; animation-delay:-.4s;" aria-hidden="true">✦</span>
+        <span class="twinkle text-sm" style="right:7%; top:40%; animation-delay:-1.6s;" aria-hidden="true">✦</span>
+        <span class="twinkle text-xs" style="left:12%; top:68%; animation-delay:-2.2s;" aria-hidden="true">✦</span>
+        <span class="twinkle text-base" style="right:11%; top:64%; animation-delay:-.9s;" aria-hidden="true">✦</span>
+
+        <div id="hero-hangers" class="relative flex justify-center items-start gap-2 sm:gap-5 mx-auto max-w-lg" aria-hidden="true"></div>
+
+        <div class="relative mt-6">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f5d98b] border border-[#c9a14a]/50 bg-white/5 rounded-full px-3 py-1">✨ New for Christmas</span>
+          <h2 class="font-serif text-white text-[2.1rem] leading-tight sm:text-5xl font-semibold mt-4">Christmas <span class="gold-text italic">Snap-In</span> Magnets</h2>
+          <p class="text-emerald-50/85 text-sm sm:text-base mt-3 max-w-md mx-auto">Your photo snaps into a bauble for the tree. When Christmas is over, pop it out and it’s a magnet for the fridge.</p>
+          <div class="flex flex-wrap justify-center gap-2 mt-5 text-xs font-medium">
+            <a href="#colours" class="inline-flex items-center min-h-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white px-4 transition-colors">🎨 3 colours</a>
+            <a href="#cards" class="inline-flex items-center min-h-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white px-4 transition-colors">💌 8 cards</a>
+            <a href="#builder" class="inline-flex items-center min-h-[44px] rounded-full bg-[#c9a14a] hover:bg-[#d6b05a] text-[#1c2b24] px-4 font-semibold transition-colors">£5 · 2 for £10 · 3 for £15</a>
+          </div>
+          <a href="#builder" class="mt-6 inline-flex items-center gap-2 rounded-full bg-white text-pine font-semibold px-6 py-3 shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
+            Create yours <i data-lucide="arrow-down" class="w-4 h-4"></i>
+          </a>
+        </div>
+      </section>
+
+      <section aria-labelledby="real-title">
+        <h2 id="real-title" class="font-serif text-2xl sm:text-3xl font-semibold text-center">See the real thing</h2>
+        <p class="text-sm text-muted-foreground text-center mt-1">Every frame has a Christmas tree on the back. Tap a photo to see it bigger.</p>
+        <div id="real-gallery" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-5 items-start"></div>
+      </section>
+
+      <section id="colours" aria-labelledby="colours-title" class="scroll-mt-20">
+        <h2 id="colours-title" class="font-serif text-2xl sm:text-3xl font-semibold text-center">Three frame colours</h2>
+        <p class="text-sm text-muted-foreground text-center mt-1">Each one holds a 58mm round photo magnet.</p>
+        <div id="colour-row" class="grid grid-cols-3 gap-2 sm:gap-3 mt-5"></div>
+      </section>
+
+      <section id="cards" aria-labelledby="cards-title" class="scroll-mt-20">
+        <h2 id="cards-title" class="font-serif text-2xl sm:text-3xl font-semibold text-center">Eight Christmas cards</h2>
+        <p class="text-sm text-muted-foreground text-center mt-1">Have it on a card, ready to give, or just the bauble on its own.</p>
+        <div id="card-gallery" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mt-5"></div>
+      </section>
+
+      <section aria-labelledby="how-title">
+        <h2 id="how-title" class="font-serif text-2xl sm:text-3xl font-semibold text-center">How it works</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
+          <div class="bg-white rounded-2xl border border-border p-5 text-center shadow-sm">
+            <div class="w-12 h-12 rounded-full bg-[#fbeee9] text-primary flex items-center justify-center mx-auto text-xl" aria-hidden="true">📷</div>
+            <h3 class="font-semibold mt-3">Add your photo</h3>
+            <p class="text-xs text-muted-foreground mt-1">We print it and press it into a glossy 58mm round magnet.</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-border p-5 text-center shadow-sm">
+            <div class="w-12 h-12 rounded-full bg-[#e7f1ec] text-pine flex items-center justify-center mx-auto text-xl" aria-hidden="true">🎄</div>
+            <h3 class="font-semibold mt-3">Hang it on the tree</h3>
+            <p class="text-xs text-muted-foreground mt-1">It snaps into your bauble frame, with a string for hanging.</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-border p-5 text-center shadow-sm">
+            <div class="w-12 h-12 rounded-full bg-[#fbf3df] text-gold flex items-center justify-center mx-auto text-xl" aria-hidden="true">🧲</div>
+            <h3 class="font-semibold mt-3">Keep it all year</h3>
+            <p class="text-xs text-muted-foreground mt-1">After Christmas, pop the magnet out and stick it on the fridge.</p>
+          </div>
+        </div>
+      </section>
+
+      <div id="builder" class="text-center scroll-mt-20 pt-2">
+        <h2 tabindex="-1" class="font-serif text-2xl sm:text-3xl font-semibold">Create your snap-in magnets</h2>
+        <p class="text-sm text-muted-foreground mt-1">Choose how many, then a frame, a photo and a card for each.</p>
+      </div>
+    </div>
+
+    <ol class="flex items-center justify-center gap-2 mb-8" id="step-indicator" aria-label="Steps"></ol>
+
+    <!-- STEP 1: Magnets -->
+    <div id="step-1" class="space-y-6">
+      <div>
+        <div id="packs" class="grid grid-cols-3 gap-2.5 sm:gap-3" role="radiogroup" aria-label="How many magnets"></div>
+        <div class="mt-3 flex items-center justify-between gap-3 bg-white border border-border rounded-2xl px-4 py-3">
+          <p class="text-sm leading-tight"><span class="font-semibold">Want more?</span><br><span class="text-[12px] text-muted-foreground">£5 each, cards included. Up to 10.</span></p>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="qty-less" onclick="stepQty(-1)" aria-label="One fewer" class="w-11 h-11 rounded-full bg-secondary text-xl font-semibold disabled:opacity-40">−</button>
+            <span id="qty-n" class="w-8 text-center text-lg font-bold" aria-hidden="true">1</span>
+            <button type="button" id="qty-more" onclick="stepQty(1)" aria-label="One more" class="w-11 h-11 rounded-full bg-secondary text-xl font-semibold disabled:opacity-40">+</button>
+            <span id="qty-label" class="sr-only" role="status"></span>
+          </div>
+        </div>
+      </div>
+      <div id="items-container" class="space-y-4"></div>
+    </div>
+
+    <!-- STEP 2: Delivery -->
+    <div id="step-2" class="text-center space-y-6 hidden">
+      <div>
+        <h2 tabindex="-1" class="font-serif text-2xl sm:text-3xl font-semibold mb-2">Delivery Method</h2>
+        <p class="text-muted-foreground text-sm">Collect it for free, or have it delivered in Gibraltar or the UK.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md mx-auto">
+        <button onclick="setDelivery('GI_COLLECT')" id="del-collect" aria-pressed="false" class="p-6 rounded-xl border-2 transition-all duration-300 text-left bg-white border-border hover:border-primary/40">
+          <i data-lucide="package" class="w-8 h-8 mb-3 text-muted-foreground" id="icon-collect"></i>
+          <p class="font-semibold text-foreground">Collection</p>
+          <p class="text-xs text-muted-foreground mt-1">Atlantic Suites</p>
+          <p class="text-sm font-semibold text-primary mt-2">Free</p>
+        </button>
+        <button onclick="setDelivery('GI_DELIVER')" id="del-deliver" aria-pressed="false" class="p-6 rounded-xl border-2 transition-all duration-300 text-left bg-white border-border hover:border-primary/40">
+          <i data-lucide="truck" class="w-8 h-8 mb-3 text-muted-foreground" id="icon-deliver"></i>
+          <p class="font-semibold text-foreground">Gibraltar Delivery</p>
+          <p class="text-xs text-muted-foreground mt-1">To your door</p>
+          <p class="text-sm font-semibold text-primary mt-2">£3.00</p>
+        </button>
+        <button onclick="setDelivery('GB')" id="del-uk" aria-pressed="false" class="p-6 rounded-xl border-2 transition-all duration-300 text-left bg-white border-border hover:border-primary/40 sm:col-span-2">
+          <i data-lucide="plane" class="w-8 h-8 mb-3 text-muted-foreground" id="icon-uk"></i>
+          <p class="font-semibold text-foreground">🇬🇧 UK Delivery</p>
+          <p class="text-xs text-muted-foreground mt-1">Royal Mail Tracked</p>
+          <p class="text-sm font-semibold text-primary mt-2">£5.00</p>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Share -->
+    <div id="step-3" class="text-center space-y-6 hidden">
+      <div>
+        <h2 tabindex="-1" class="font-serif text-2xl sm:text-3xl font-semibold mb-2">Share the Love?</h2>
+        <p class="text-muted-foreground text-sm">Would you be happy for us to feature your order on our social media?</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md mx-auto">
+        <button onclick="setSocial(true)" id="soc-yes" aria-pressed="false" class="p-6 rounded-xl border-2 transition-all duration-300 text-center bg-white border-border hover:border-primary/40">
+          <i data-lucide="share-2" class="w-8 h-8 mb-3 mx-auto text-muted-foreground" id="icon-yes"></i>
+          <p class="font-semibold text-foreground">Yes, share it!</p>
+        </button>
+        <button onclick="setSocial(false)" id="soc-no" aria-pressed="false" class="p-6 rounded-xl border-2 transition-all duration-300 text-center bg-white border-border hover:border-primary/40">
+          <i data-lucide="shield-check" class="w-8 h-8 mb-3 mx-auto text-muted-foreground" id="icon-no"></i>
+          <p class="font-semibold text-foreground">No, keep it private</p>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 4: Contact -->
+    <div id="step-4" class="text-center space-y-6 hidden">
+      <div>
+        <h2 tabindex="-1" class="font-serif text-2xl sm:text-3xl font-semibold mb-2">Your Contact Details</h2>
+        <p class="text-muted-foreground text-sm">So we can send you updates about your order.</p>
+      </div>
+      <div class="max-w-sm mx-auto space-y-5 text-left">
+        <div class="space-y-2">
+          <label for="email" class="text-foreground flex items-center gap-2 text-sm font-medium"><i data-lucide="mail" class="w-4 h-4 text-primary"></i> Email Address</label>
+          <input type="email" id="email" autocomplete="email" placeholder="you@example.com" oninput="checkContact()" class="w-full p-3 rounded-lg bg-white border border-border focus:outline-none focus:ring-2 focus:ring-primary" />
+        </div>
+        <div class="space-y-2">
+          <label for="phone" class="text-foreground flex items-center gap-2 text-sm font-medium"><i data-lucide="phone" class="w-4 h-4 text-primary"></i> Phone Number</label>
+          <input type="tel" id="phone" autocomplete="tel" placeholder="+44 7XXX XXXXXX" oninput="checkContact()" class="w-full p-3 rounded-lg bg-white border border-border focus:outline-none focus:ring-2 focus:ring-primary" />
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 5: Review -->
+    <div id="step-5" class="text-center space-y-6 hidden">
+      <div>
+        <div class="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4 text-3xl">🎄</div>
+        <h2 tabindex="-1" class="font-serif text-2xl sm:text-3xl font-semibold mb-2">Review Your Order</h2>
+        <p class="text-muted-foreground text-sm">Make sure everything looks perfect before submitting.</p>
+      </div>
+
+      <div id="review-items" class="flex flex-wrap justify-center gap-3"></div>
+
+      <div class="max-w-xs mx-auto space-y-3 text-left text-sm bg-white p-5 rounded-2xl border border-border shadow-sm">
+        <div class="flex items-center justify-between border-b pb-2">
+          <span class="font-medium text-muted-foreground" id="sum-pack">Magnets</span>
+          <span class="font-bold" id="sum-pack-price">£0.00</span>
+        </div>
+        <div class="flex items-center justify-between border-b pb-2" id="sum-discount-row" style="display:none;">
+          <span class="font-medium text-green-600" id="sum-discount-label">Discount</span>
+          <span class="font-bold text-green-600" id="sum-discount-amt">-£0.00</span>
+        </div>
+        <div class="flex items-center justify-between border-b pb-2">
+          <span class="font-medium text-muted-foreground" id="sum-delivery">Delivery</span>
+          <span class="font-bold" id="sum-delivery-price">£0.00</span>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <span class="font-bold text-lg">Total</span>
+          <span class="font-bold text-lg text-primary" id="sum-total">£0.00</span>
+        </div>
+      </div>
+
+      <div class="max-w-xs mx-auto mt-4">
+        <div class="flex gap-2">
+          <input id="sn-promo" type="text" placeholder="Promo code" aria-label="Promo code or gift voucher" class="flex-1 min-w-0 min-h-[46px] p-2.5 rounded-lg bg-white border border-border text-center uppercase text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+          <button type="button" onclick="applyPromo()" class="px-4 min-h-[46px] rounded-lg bg-secondary font-semibold text-sm">Apply</button>
+        </div>
+        <p id="sn-promo-msg" role="status" class="text-xs mt-2" style="display:none;"></p>
+      </div>
+    </div>
+
+    <div id="bar" class="mt-10 border-t border-border -mx-4 px-4" style="position:sticky; bottom:0; z-index:8100; background:#fbf7f1; padding-top:0.6rem; padding-bottom:max(0.75rem, env(safe-area-inset-bottom));">
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div id="price-bar" class="flex-1 min-w-[190px] flex items-center justify-between gap-3">
+        <p class="min-w-0 text-xs leading-tight text-muted-foreground"><span id="bar-what" class="font-medium text-foreground"></span><br><span id="bar-hint" class="text-primary font-medium"></span></p>
+        <p class="text-xl font-bold text-primary shrink-0"><span class="sr-only">Total </span><span id="bar-price">£5.00</span></p>
+      </div>
+      <div id="nav-row" class="flex flex-1 justify-between items-center gap-2">
+        <button onclick="goBack()" id="btn-back" aria-label="Back" class="text-muted-foreground hover:text-foreground font-medium flex items-center gap-2 min-h-[46px] min-w-[44px] transition-opacity">
+          <i data-lucide="arrow-left" class="w-5 h-5"></i> <span class="hidden min-[430px]:inline">Back</span>
+        </button>
+        <div class="flex gap-2 sm:gap-3 items-center min-w-0">
+          <button id="basket-btn-sn" onclick="submitOrder({addToBasket:true})" class="basket-show mm-hide px-2 min-[375px]:px-3 sm:px-5 min-h-[46px] rounded-lg text-sm sm:text-base font-semibold whitespace-nowrap transition-all disabled:opacity-60" style="background:#59c9a5; color:#000;">
+            <span class="hidden min-[375px]:inline" aria-hidden="true">🛒</span> Add to Basket
+          </button>
+          <button onclick="goNext()" id="btn-next" disabled class="btn-gradient px-3 min-[375px]:px-4 sm:px-6 min-h-[46px] rounded-lg text-white text-sm sm:text-base font-semibold whitespace-nowrap hover:opacity-90 disabled:opacity-50 transition-all flex items-center gap-2">
+            Continue <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      </div>
+    </div>
+
+  </main>
+
+  <input type="file" id="fileInput" accept="image/*" class="hidden" aria-label="Choose a photo" />
+
+  <div id="zoom" class="fixed inset-0 z-[8700] hidden items-center justify-center bg-black/80 p-4" onclick="if (event.target === this) closeZoom()" role="dialog" aria-modal="true" aria-labelledby="zoom-cap">
+    <div class="relative w-full max-w-md">
+      <button type="button" onclick="closeZoom()" aria-label="Close" class="absolute -top-3 -right-2 z-10 w-11 h-11 rounded-full bg-white shadow-lg flex items-center justify-center"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <img id="zoom-img" alt="" class="hidden w-full max-h-[72vh] object-contain rounded-2xl" />
+      <div id="zoom-art" class="hidden"></div>
+      <div class="flex items-center justify-between gap-3 mt-3">
+        <p id="zoom-cap" class="text-white font-semibold text-sm"></p>
+        <button id="zoom-cta" type="button" class="shrink-0 rounded-full bg-white text-pine font-semibold px-5 min-h-[46px] text-sm shadow hover:bg-[#fbf3df] transition-colors"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="crop-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="crop-title" aria-describedby="crop-hint">
+    <div class="modal-content">
+      <h3 id="crop-title" class="font-serif text-xl font-semibold mb-1 text-center">Fit your photo</h3>
+      <p id="crop-hint" role="status" class="text-xs text-center text-muted-foreground"></p>
+      <div id="crop-box" class="crop-box" tabindex="0" role="group" aria-label="Your photo. Arrow keys move the circle, plus and minus resize it."><img id="crop-image" alt="" /></div>
+      <div class="crop-zoom flex gap-2 justify-center mb-3">
+        <button type="button" onclick="cropSize(1 / 1.15)" class="flex-1 min-h-[44px] bg-secondary rounded-lg font-semibold text-sm">＋ Zoom in</button>
+        <button type="button" onclick="cropSize(1.15)" class="flex-1 min-h-[44px] bg-secondary rounded-lg font-semibold text-sm">− Zoom out</button>
+      </div>
+      <div class="flex gap-2 justify-center">
+        <button type="button" onclick="closeCrop()" class="flex-1 min-h-[48px] bg-secondary rounded-lg font-bold text-foreground">Cancel</button>
+        <button type="button" id="crop-save" class="flex-1 min-h-[48px] btn-gradient text-white rounded-lg font-bold">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    // ── Product data. Keys must match SNAP_IN_COLOURS / SNAP_IN_CARDS in functions/api/_shared.js ──
+    const COLOURS = {
+      red: { label: 'Red' },
+      green: { label: 'Green' },
+      bronze: { label: 'Bronze' },
+    };
+    const COLOUR_KEYS = ['red', 'green', 'bronze'];
+    const CARDS = {
+      snowy: { label: 'Snowy Santa', src: './mcard-card-snowy' },
+      wreath: { label: 'Pine Wreath', src: './bauble-card-wreath' },
+      green_check: { label: 'Green Gingham', src: './mcard-card-green_check' },
+      red_check: { label: 'Red Gingham', src: './mcard-card-red_check' },
+      holly: { label: 'Holly Border', src: './mcard-card-holly' },
+      tree: { label: 'Christmas Tree', src: './mcard-card-tree' },
+      green_stripes: { label: 'Green Stripes', src: './bauble-card-stripes' },
+      stripes: { label: 'Happy Holidays Stripes', src: './mcard-card-stripes' },
+    };
+    const CARD_KEYS = ['snowy', 'wreath', 'green_check', 'red_check', 'holly', 'tree', 'green_stripes', 'stripes'];
+    // snap-<colour>.webp: the real frame cut out with its window see-through (cx/cy/r = its round body,
+    // win = the window the photo shows through, hang = where the string ties on) - all in its own pixels
+    const FMETA = {
+      red: { w: 480, h: 548, cx: 240, cy: 325, r: 220, win: { cx: 240.2, cy: 322.6, r: 186.6 }, hang: [240, 27.5] },
+      green: { w: 480, h: 548, cx: 240, cy: 325, r: 220, win: { cx: 241.0, cy: 325.2, r: 187.8 }, hang: [240, 27.5] },
+      bronze: { w: 480, h: 548, cx: 240, cy: 325, r: 220, win: { cx: 241.2, cy: 324.0, r: 188.4 }, hang: [240, 27.5] },
+    };
+    // the card photographed flat (720px = 127mm wide); cx/cy = the middle of the bauble on it
+    const CMETA = {
+      snowy: { w: 720, h: 980, cx: 345, cy: 500 },
+      wreath: { w: 720, h: 997, cx: 349.8, cy: 369 },
+      green_check: { w: 720, h: 1022, cx: 354, cy: 440 },
+      red_check: { w: 720, h: 979, cx: 354, cy: 440 },
+      holly: { w: 720, h: 987, cx: 355, cy: 523 },
+      tree: { w: 720, h: 987, cx: 390, cy: 600 },
+      green_stripes: { w: 720, h: 985, cx: 365.3, cy: 462.4 },
+      stripes: { w: 720, h: 1000, cx: 370, cy: 520 },
+    };
+    const WIN_ON_CARD = 29 * 720 / 127;   // the 58mm photo circle (29mm radius) in card pixels
+    // real photos of the finished thing
+    const REAL_SHOTS = [
+      { src: './snap-green-snowy.jpg', w: 720, h: 960, colour: 'green', card: 'snowy', cap: 'Green, on Snowy Santa', alt: 'Green snap-in magnet with a family photo on the Snowy Santa card', cta: 'Choose this one →' },
+      { src: './snap-bronze-wreath.jpg', w: 720, h: 960, colour: 'bronze', card: 'wreath', cap: 'Bronze, on Pine Wreath', alt: 'Bronze snap-in magnet with a baby photo on the Pine Wreath card', cta: 'Choose this one →' },
+      { src: './snap-front-back.jpg', w: 900, h: 1038, colour: 'red', card: undefined, cap: 'The tree on the back (red)', alt: 'The front of a green snap-in magnet on its card, next to the back of a red one showing the Christmas tree cut-out and hanging string', cta: 'Choose red →' },
+    ];
+    const SAMPLES = { red: './snap-sample-santa.jpg', green: './snap-sample-family.jpg', bronze: './snap-sample-baby.jpg' };
+
+    // Keep in sync with SNAP_IN_PRICE / SNAP_IN_CARD_ONE / SNAP_IN_MAX in functions/api/_shared.js (the server
+    // charges those). In pence: £5 each; a card is 50p with one magnet and included with two or more.
+    const EACH_P = 500, CARD_ONE_P = 50, MAX_QTY = 10;
+    const FRONT_MM = 58, CUT_MM = 70;   // the circle customers see / the circle we cut (the rest wraps round the edge)
+    const LABELS = ['Magnets', 'Delivery', 'Share', 'Contact', 'Review'];
+    const TOTAL_STEPS = 5;
+    const SHIP = { GI_COLLECT: 0, GI_DELIVER: 3, GB: 5 };
+    const money = (v) => '£' + v.toFixed(2);
+    const isColour = (k) => COLOUR_KEYS.includes(k);
+    const isCard = (k) => k === null || CARD_KEYS.includes(k);
+    const cardName = (c) => c ? `${CARDS[c].label} card` : 'no card';
+    const itemText = (it) => `${COLOURS[it.colour].label} frame, ${cardName(it.card)}`;
+
+    // ── Live preview: the photo behind the real frame, on its card or hanging on its own ──
+    // photo = the customer's saved photo (it covers the whole 70mm cut circle, so the middle 58mm shows),
+    // sample = one of our own photos (already just the 58mm that shows), empty = an "add photo" prompt
+    let svgSeq = 0;
+    function frameInner(colour, id, { photo = null, sample = null, empty = false } = {}) {
+      const F = FMETA[colour], w = F.win, k = w.r / 60;
+      let pic = `<circle cx="${w.cx}" cy="${w.cy}" r="${w.r + 2}" fill="#f4f1ec"/>`;
+      if (photo || sample) {
+        const R = photo ? w.r * CUT_MM / FRONT_MM : w.r + 2;
+        pic += `<g clip-path="url(#${id}c)"><image href="${photo || sample}" x="${w.cx - R}" y="${w.cy - R}" width="${2 * R}" height="${2 * R}" preserveAspectRatio="xMidYMid slice"/>`
+          + `<circle cx="${w.cx}" cy="${w.cy}" r="${w.r + 2}" fill="url(#${id}g)"/><circle cx="${w.cx}" cy="${w.cy}" r="${w.r + 2}" fill="url(#${id}r)"/></g>`;
+      } else if (empty) {
+        pic = `<circle cx="${w.cx}" cy="${w.cy}" r="${w.r + 2}" fill="#fbf3df"/>`
+          + `<circle cx="${w.cx}" cy="${w.cy}" r="${w.r - 9}" fill="none" stroke="#c9a14a" stroke-width="${(1.8 * k).toFixed(1)}" stroke-dasharray="${(5 * k).toFixed(1)} ${(4 * k).toFixed(1)}"/>`
+          + `<text x="${w.cx}" y="${w.cy - 4 * k}" text-anchor="middle" font-size="${(30 * k).toFixed(1)}" fill="#a97f28" font-family="Inter, sans-serif">＋</text>`
+          + `<text x="${w.cx}" y="${w.cy + 20 * k}" text-anchor="middle" font-size="${(13.5 * k).toFixed(1)}" font-weight="600" fill="#7a5c17" font-family="Inter, sans-serif">Add photo</text>`;
+      }
+      return pic + `<image href="./snap-${colour}.webp" width="${F.w}" height="${F.h}"/>`;
+    }
+    function artDefs(colour, id) {
+      const w = FMETA[colour].win;
+      return `<clipPath id="${id}c"><circle cx="${w.cx}" cy="${w.cy}" r="${w.r + 2}"/></clipPath>`
+        + `<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient>`
+        + `<radialGradient id="${id}r"><stop offset=".9" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>`
+        + `<filter id="${id}s" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="13" stdDeviation="11" flood-color="#2b1d0e" flood-opacity=".34"/></filter>`;
+    }
+    // just the bauble (hero, colour tiles)
+    function baubleArt(colour, opts = {}) {
+      const F = FMETA[colour], id = `sn${++svgSeq}`;
+      return `<svg class="orn ${opts.cls || ''}" viewBox="0 0 ${F.w} ${F.h}" xmlns="http://www.w3.org/2000/svg" ${opts.label ? `role="img" aria-label="${opts.label}"` : 'aria-hidden="true"'}>`
+        + `<defs>${artDefs(colour, id)}</defs>${frameInner(colour, id, opts)}</svg>`;
+    }
+    // one whole order item: on its card, or hanging on its string when there's no card
+    function itemArt(it, opts = {}) {
+      const F = FMETA[it.colour], id = `sn${++svgSeq}`;
+      const s = it.card ? WIN_ON_CARD / F.win.r : 1.16;
+      const C = it.card ? CMETA[it.card] : { w: 720, h: 980, cx: 360, cy: 590 };
+      const tx = C.cx - F.cx * s, ty = C.cy - F.cy * s;
+      const hx = tx + F.hang[0] * s, hy = ty + (F.hang[1] + 12) * s;
+      const back = it.card
+        ? `<image href="${CARDS[it.card].src}.jpg" width="${C.w}" height="${C.h}"/>`
+        : `<rect width="${C.w}" height="${C.h}" rx="26" fill="#f6efe3"/><path d="M${hx - 5} 0 L${hx} ${hy} L${hx + 7} 0" fill="none" stroke="#c8a86a" stroke-width="5"/>`;
+      return `<svg class="orn ${opts.cls || ''}" viewBox="0 0 ${C.w} ${C.h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Preview: ${itemText(it)}">`
+        + `<defs>${artDefs(it.colour, id)}</defs>${back}<g filter="url(#${id}s)" transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${frameInner(it.colour, id, opts)}</g></svg>`;
+    }
+
+    // ── Landing: hero baubles, real photos, colours, cards ──
+    (function landing() {
+      const strings = { red: 40, green: 66, bronze: 26 };
+      document.getElementById('hero-hangers').innerHTML = COLOUR_KEYS.map(k => {
+        const F = FMETA[k];
+        const dx = (50 - F.hang[0] / F.w * 100).toFixed(1), up = (F.hang[1] / F.w * 100).toFixed(1);
+        return `
+        <div class="hang w-[29%] max-w-[150px] shrink-0">
+          <div class="string" style="height:${strings[k]}px"></div>
+          <div class="bauble-pop" style="transform:translateX(${dx}%); margin-top:-${up}%">${baubleArt(k, { sample: SAMPLES[k] })}</div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('real-gallery').innerHTML = REAL_SHOTS.map((s, i) => `
+        <button type="button" onclick="zoomReal(${i})" class="group block w-full text-left bg-white rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md hover:border-primary/30 transition-all ${i === 2 ? 'col-span-2 sm:col-span-1' : ''}">
+          <span class="block bg-[#f1efec]"><img src="${s.src}" alt="${s.alt}" width="${s.w}" height="${s.h}" class="w-full h-auto sm:h-64 sm:object-contain" loading="lazy" /></span>
+          <span class="flex items-center justify-center gap-1.5 px-2 py-2.5 text-[11px] sm:text-xs font-semibold text-center leading-tight">${s.cap} <i data-lucide="maximize-2" class="w-3 h-3 text-muted-foreground shrink-0"></i></span>
+        </button>`).join('');
+
+      document.getElementById('colour-row').innerHTML = COLOUR_KEYS.map(k => `
+        <button type="button" onclick="zoomColour('${k}')" aria-label="See the ${COLOURS[k].label.toLowerCase()} frame"
+          class="group flex flex-col items-center gap-1.5 rounded-2xl bg-white border border-border py-3 px-2 shadow-sm hover:border-primary/40 hover:shadow-md transition-all">
+          <span class="block w-[86%] chip-pop">${baubleArt(k, { sample: SAMPLES[k] })}</span>
+          <span class="text-sm font-semibold">${COLOURS[k].label}</span>
+        </button>`).join('');
+
+      document.getElementById('card-gallery').innerHTML = CARD_KEYS.map((c, i) => `
+        <button type="button" onclick="zoomCard('${c}')" aria-label="See the ${CARDS[c].label} card"
+          class="group block w-full text-left bg-white rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md hover:border-primary/30 transition-all">
+          <span class="block bg-[#f6efe3] px-[10%] pt-3 pb-2.5">${itemArt({ colour: sampleColour(c), card: c }, { sample: SAMPLES[sampleColour(c)], cls: 'card-pop' })}</span>
+          <span class="flex items-center justify-center gap-1 px-1.5 py-2 text-[11px] sm:text-xs font-semibold text-center leading-tight">${CARDS[c].label} <i data-lucide="maximize-2" class="w-3 h-3 text-muted-foreground shrink-0"></i></span>
+        </button>`).join('');
+
+      let html = '';
+      for (let i = 0; i < 34; i++) {
+        const sz = 2 + Math.random() * 3.5;
+        html += `<span class="snow" style="left:${Math.random() * 100}%; width:${sz}px; height:${sz}px; opacity:${0.35 + Math.random() * 0.55}; animation-duration:${7 + Math.random() * 9}s; animation-delay:${-Math.random() * 14}s;"></span>`;
+      }
+      document.getElementById('snow').innerHTML = html;
+    })();
+    // the frame shown on each card in the gallery
+    function sampleColour(c) { return { snowy: 'green', wreath: 'bronze', green_check: 'red', red_check: 'green', holly: 'red', tree: 'bronze', green_stripes: 'red', stripes: 'bronze' }[c]; }
+
+    // ── Order state ──
+    const FIRST_CARD = 'snowy';
+    const newItem = (colour = 'red', card = null) => ({ colour, card, photo: null, origSrc: null });
+    let state = {
+      step: 1,
+      qty: 1,
+      items: [newItem()],
+      delivery: null,
+      social: null,
+      email: '',
+      phone: '',
+      voucherCode: '', discountPct: 0, voucherValue: 0
+    };
+    const price = () => (EACH_P * state.qty + (state.qty === 1 && state.items[0].card ? CARD_ONE_P : 0)) / 100;
+
+    // ?colour=red|green|bronze and ?card=<design>|none preselect the first one
+    (function preselect() {
+      const q = new URLSearchParams(location.search), c = q.get('card');
+      if (isColour(q.get('colour'))) state.items[0].colour = q.get('colour');
+      if (c === 'none' || CARD_KEYS.includes(c)) { state.items[0].card = c === 'none' ? null : c; state.items[0].cardChosen = true; }
+    })();
+    // every magnet made so far; the order is the first `qty`, so going 3 → 1 → 3 keeps the photos
+    state.pool = state.items.slice();
+
+    window.applyPromo = async () => {
+      const code = document.getElementById('sn-promo').value.trim();
+      const msg = document.getElementById('sn-promo-msg');
+      if (!code) { msg.style.display = 'block'; msg.style.color = '#b91c1c'; msg.textContent = 'Enter a code first'; return; }
+      try {
+        const res = await fetch('/api/voucher-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+        const data = await res.json();
+        msg.style.display = 'block';
+        if (data.valid) {
+          state.voucherCode = data.code;
+          state.discountPct = data.percent || 0;
+          state.voucherValue = data.percent ? 0 : (Number(data.value) || 0);   // gift voucher balance (£)
+          msg.style.color = '#15803d';
+          msg.textContent = data.percent ? `${data.percent}% off applied! 🎄` : `Voucher applied! You have ${money(state.voucherValue)} to use.`;
+          document.getElementById('sn-promo').disabled = true;
+          buildReview();
+        } else {
+          state.voucherCode = '';
+          state.discountPct = 0; state.voucherValue = 0;
+          msg.style.color = '#b91c1c';
+          msg.textContent = data.error || 'Invalid code';
+          buildReview();
+        }
+      } catch (e) { msg.style.display = 'block'; msg.style.color = '#b91c1c'; msg.textContent = 'Error checking code'; }
+    };
+
+    const ready = () => state.items.length === state.qty && state.items.every(it => isColour(it.colour) && isCard(it.card) && it.photo);
+
+    function render() {
+      document.getElementById('landing').classList.toggle('hidden', state.step !== 1);
+      let indHtml = '';
+      for (let i = 1; i <= TOTAL_STEPS; i++) {
+        const isCompleted = i < state.step, isActive = i === state.step;
+        let cls = "bg-secondary text-muted-foreground";
+        if (isCompleted) cls = "bg-primary text-white";
+        if (isActive) cls = "btn-gradient text-white gold-glow scale-110";
+        indHtml += `
+          <li class="flex items-center gap-1.5"${isActive ? ' aria-current="step"' : ''}>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium transition-all ${cls}">
+                ${isCompleted ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : i}
+              </div>
+              <span class="text-[10px] sr-only sm:not-sr-only ${isActive ? 'text-primary font-medium' : 'text-muted-foreground'}">${LABELS[i - 1]}</span>
+            </div>
+            ${i < TOTAL_STEPS ? `<div class="w-5 sm:w-8 h-px mb-4 ${isCompleted ? 'bg-primary' : 'bg-border'}"></div>` : ''}
+          </li>`;
+      }
+      document.getElementById('step-indicator').innerHTML = indHtml;
+
+      for (let s = 1; s <= TOTAL_STEPS; s++)
+        document.getElementById(`step-${s}`).classList.toggle('hidden', state.step !== s);
+
+      document.getElementById('btn-back').classList.toggle('hidden', state.step === 1);
+      document.getElementById('nav-row').classList.toggle('flex-1', state.step !== 1);
+      document.getElementById('nav-row').classList.toggle('ml-auto', state.step === 1);
+
+      let canNext = false;
+      if (state.step === 1) canNext = ready() && !opening;
+      if (state.step === 2) canNext = !!state.delivery;
+      if (state.step === 3) canNext = state.social !== null;
+      if (state.step === 4) canNext = /\S+@\S+\.\S+/.test(state.email) && state.phone.length > 5;
+      if (state.step === 5) canNext = true;
+
+      const btnNext = document.getElementById('btn-next');
+      btnNext.disabled = !canNext;
+      btnNext.innerHTML = state.step === TOTAL_STEPS
+        ? '<i data-lucide="sparkles" class="w-4 h-4 hidden min-[375px]:block"></i> Submit Order'
+        : 'Continue <i data-lucide="arrow-right" class="w-4 h-4"></i>';
+
+      const bb = document.getElementById('basket-btn-sn');
+      if (bb) { bb.classList.toggle('mm-hide', !ready()); if (!submitting) bb.disabled = opening; }
+
+      renderBar();
+      lucide.createIcons();
+    }
+
+    // the price line above the buttons: what's in the order, what's still missing, and the price
+    function renderBar() {
+      const bar = document.getElementById('price-bar');
+      bar.classList.toggle('hidden', state.step === TOTAL_STEPS);
+      const n = state.qty, withCard = state.items.filter(it => it.card).length;
+      const missing = state.items.findIndex(it => !it.photo);
+      const ship = state.step > 1 && state.delivery ? SHIP[state.delivery] : 0;
+      const what = `${n} magnet${n === 1 ? '' : 's'}${withCard === 0 ? ', no card' : withCard === n ? (n === 1 ? ' + card' : ' + cards') : ` + ${withCard} card${withCard === 1 ? '' : 's'}`}`;
+      document.getElementById('bar-what').textContent = what + (ship ? ` + ${money(ship)} delivery` : '');
+      const hint = opening ? 'Opening your photo…' : state.step === 1 && missing >= 0 ? (n === 1 ? 'Add your photo to continue' : `Add a photo to magnet ${missing + 1}`) : '';
+      document.getElementById('bar-hint').textContent = hint;
+      document.getElementById('bar-price').textContent = money(price() + ship);
+    }
+
+    // ── Step 1: how many + one panel per magnet ──
+    const each2 = money(EACH_P / 100);
+    function renderPacks() {
+      const single = money((EACH_P + (state.qty === 1 && state.items[0].card ? CARD_ONE_P : 0)) / 100);
+      document.getElementById('packs').innerHTML = [1, 2, 3].map(n => {
+        const sel = n === state.qty;
+        const sub = n === 1 ? (state.qty === 1 && state.items[0].card ? 'with a card' : '50p more with a card') : 'cards included';
+        return `
+          <button type="button" role="radio" aria-checked="${sel}" tabindex="${sel || (state.qty > 3 && n === 3) ? 0 : -1}" data-n="${n}" onclick="setQty(${n})"
+            class="relative rounded-2xl border-2 px-1.5 py-3 sm:p-4 text-center transition-all ${sel ? 'border-primary bg-primary/5 gold-glow' : 'bg-white border-border hover:border-primary/40'}">
+            <span class="block font-serif text-2xl sm:text-3xl font-semibold leading-none">${n}</span>
+            <span class="block text-[11px] sm:text-xs font-medium text-muted-foreground mt-1">magnet${n === 1 ? '' : 's'}</span>
+            <span class="block text-primary font-bold mt-1.5">${n === 1 ? single : money(n * EACH_P / 100)}</span>
+            <span class="block text-[11px] text-muted-foreground leading-tight mt-0.5">${sub}</span>
+          </button>`;
+      }).join('');
+      document.getElementById('qty-n').textContent = state.qty;
+      document.getElementById('qty-label').textContent = `${state.qty} magnet${state.qty === 1 ? '' : 's'}, ${money(price())}`;
+      document.getElementById('qty-less').disabled = state.qty <= 1;
+      document.getElementById('qty-more').disabled = state.qty >= MAX_QTY;
+    }
+    window.setQty = (n, focusTiles = true) => {
+      n = Number(n);
+      if (submitting || opening || !Number.isInteger(n) || n < 1 || n > MAX_QTY) return;
+      state.qty = n;
+      // a new magnet starts as a copy of the last one's frame + card (most people keep them matching)
+      while (state.pool.length < n) { const last = state.pool[state.pool.length - 1]; const it = newItem(last.colour, last.card); it.cardChosen = last.cardChosen; state.pool.push(it); }
+      state.items = state.pool.slice(0, n);
+      // cards are included with two or more, so start those on a card - but never change a choice the customer made
+      state.pool.forEach(it => { if (!it.cardChosen) it.card = n > 1 ? FIRST_CARD : null; });
+      renderPacks(); renderItems(); render();
+      if (focusTiles) document.querySelector('#packs [aria-checked="true"]')?.focus({ preventScroll: true });
+    };
+    window.stepQty = (d) => {
+      window.setQty(state.qty + d, false);
+      const less = document.getElementById('qty-less'), more = document.getElementById('qty-more');
+      const el = d < 0 ? less : more;
+      (el.disabled ? (el === less ? more : less) : el).focus({ preventScroll: true });
+    };
+
+    function renderItems() {
+      const n = state.items.length;
+      document.getElementById('items-container').innerHTML = state.items.map((it, i) => `
+        <section class="bg-white border border-border rounded-3xl p-4 sm:p-5 shadow-sm" aria-label="${n > 1 ? `Magnet ${i + 1}` : 'Your magnet'}">
+          <div class="flex items-baseline justify-between gap-3">
+            <h3 class="font-serif text-lg font-semibold leading-tight">${n > 1 ? `Magnet ${i + 1}` : 'Your magnet'}</h3>
+            <p class="text-[11px] font-medium text-muted-foreground text-right">${COLOURS[it.colour].label} · ${it.card ? CARDS[it.card].label : 'No card'}</p>
+          </div>
+          <div class="grid sm:grid-cols-[220px_1fr] gap-4 sm:gap-6 mt-3 items-start">
+            <div>
+              <button type="button" data-k="${i}-photo" onclick="photoTap(${i})" aria-label="${it.photo ? 'Move or resize' : 'Add'} the photo for ${n > 1 ? `magnet ${i + 1}` : 'your magnet'}"
+                class="block mx-auto w-[70%] max-w-[250px] sm:w-full rounded-xl hover:opacity-95 transition-opacity">
+                ${itemArt(it, { photo: it.photo && it.photo.preview, empty: !it.photo, cls: 'card-pop rounded-md' })}
+              </button>
+              <button type="button" data-k="${i}-up" onclick="triggerUpload(${i})" class="mt-3 w-full max-w-[250px] mx-auto min-h-[46px] flex items-center justify-center gap-2 rounded-xl font-semibold text-sm px-4 ${it.photo ? 'bg-secondary text-foreground hover:bg-secondary/70' : 'btn-gradient text-white'}">
+                <i data-lucide="${it.photo ? 'refresh-cw' : 'camera'}" class="w-4 h-4"></i> ${opening && i === activeIdx ? 'Opening your photo…' : it.photo ? 'Change photo' : 'Add your photo'}
+              </button>
+              ${it.photo ? `<p class="text-[11px] text-muted-foreground mt-1.5 text-center">Tap the picture to move or zoom your photo.</p>` : ''}
+              ${it.photo && it.photo.small ? `<p class="text-[11px] font-medium text-[#9a3412] mt-1 text-center">This photo is quite small, so it may look a little soft.</p>` : ''}
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Frame colour</p>
+              <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Frame colour for magnet ${i + 1}">
+                ${COLOUR_KEYS.map(k => {
+                  const on = k === it.colour;
+                  return `
+                  <button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-k="${i}-c-${k}" onclick="setColour(${i},'${k}')"
+                    class="flex flex-col items-center gap-1 rounded-xl border-2 pt-2 pb-1.5 transition-all ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}">
+                    <img src="./snap-${k}-sm.webp" alt="" width="160" height="183" class="w-[56%] max-w-[64px] h-auto chip-pop" />
+                    <span class="text-[11px] sm:text-xs font-semibold leading-tight">${COLOURS[k].label}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-4 mb-2">Christmas card <span class="normal-case tracking-normal text-primary">${n === 1 ? '+50p' : 'included'}</span></p>
+              <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Card for magnet ${i + 1}">
+                ${[null, ...CARD_KEYS].map(c => {
+                  const on = c === it.card, key = c || 'none';
+                  return `
+                  <button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-k="${i}-k-${key}" onclick="setCard(${i},'${key}')" aria-label="${c ? `${CARDS[c].label} card` : 'No card'}"
+                    class="flex flex-col rounded-xl border-2 overflow-hidden transition-all ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}">
+                    <span class="flex items-center justify-center bg-[#f6efe3] p-1.5 w-full aspect-[5/7]">${c
+                      ? `<img src="${CARDS[c].src}-sm.jpg" alt="" class="max-w-full max-h-full rounded-[2px] shadow-sm" />`
+                      : `<img src="./snap-${it.colour}-sm.webp" alt="" class="w-[72%] h-auto chip-pop" />`}</span>
+                    <span class="flex-1 flex items-center justify-center w-full text-[11px] font-semibold py-1.5 px-0.5 leading-tight text-center">${c ? CARDS[c].label : 'No card'}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+              <p class="text-[11px] text-muted-foreground mt-2">${it.card ? 'Your bauble comes on this card, in a clear bag.' : 'Just the bauble and its magnet, with no card.'}</p>
+            </div>
+          </div>
+        </section>`).join('');
+      lucide.createIcons();
+    }
+    // after a re-render, put focus back on the same control (keyboard / screen readers)
+    const refocus = (key) => { const el = document.querySelector(`#items-container [data-k="${key}"]`); if (el) el.focus({ preventScroll: true }); };
+    window.setColour = (i, k) => { if (submitting || !isColour(k)) return; state.items[i].colour = k; renderItems(); render(); refocus(`${i}-c-${k}`); };
+    window.setCard = (i, key) => {
+      const c = key === 'none' ? null : key;
+      if (submitting || !isCard(c)) return;
+      state.items[i].card = c; state.items[i].cardChosen = true;
+      renderPacks(); renderItems(); render(); refocus(`${i}-k-${key}`);
+    };
+    // arrow keys move between the choices in a group, as they do for radio buttons anywhere else
+    document.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      const el = e.target.closest?.('[role="radio"]');
+      if (!d || !el || e.altKey || e.ctrlKey || e.metaKey) return;
+      const all = [...el.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]')];
+      e.preventDefault();
+      if (el.dataset.n && state.qty > all.length) {   // 4 or more isn't a tile: step by one instead of jumping
+        window.setQty(state.qty + d, false);
+        document.querySelector('#packs [tabindex="0"]')?.focus({ preventScroll: true });
+        return;
+      }
+      const next = all[(all.indexOf(el) + d + all.length) % all.length];
+      next.focus({ preventScroll: true }); next.click();
+      document.activeElement?.scrollIntoView?.({ block: 'nearest' });
+    });
+
+    // ── Landing choices: apply to the first magnet still without a photo, then take you to it ──
+    function goToItem(i, key) {
+      const card = document.getElementById('items-container').children[i];
+      if (!card) return;
+      card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      card.classList.remove('pick-flash'); void card.offsetWidth; card.classList.add('pick-flash');
+      refocus(key);
+    }
+    const targetItem = () => Math.max(0, state.items.findIndex(it => !it.photo));
+    function pick(colour, card) {
+      if (submitting || opening || state.step !== 1) return;
+      const i = targetItem(), it = state.items[i];
+      if (isColour(colour)) it.colour = colour;
+      if (card && CARD_KEYS.includes(card)) { it.card = card; it.cardChosen = true; }
+      renderPacks(); renderItems(); render();
+      goToItem(i, card ? `${i}-k-${card}` : `${i}-c-${it.colour}`);
+    }
+    // photos, frames and cards open large, with a "Choose" button
+    let zoomReturn = null;
+    function openZoom({ src = null, alt = '', art = '', cap, cta, onPick }) {
+      zoomReturn = document.activeElement;
+      const img = document.getElementById('zoom-img'), box = document.getElementById('zoom-art');
+      img.classList.toggle('hidden', !src); box.classList.toggle('hidden', !!src);
+      if (src) { img.src = src; img.alt = alt; box.innerHTML = ''; } else { img.removeAttribute('src'); img.alt = ''; box.innerHTML = art; }
+      document.getElementById('zoom-cap').textContent = cap;
+      const btn = document.getElementById('zoom-cta');
+      btn.textContent = cta;
+      btn.onclick = () => { closeZoom(false); onPick(); };
+      const z = document.getElementById('zoom');
+      z.classList.remove('hidden'); z.classList.add('flex');
+      btn.focus();
+    }
+    window.zoomReal = (i) => { const s = REAL_SHOTS[i]; if (s) openZoom({ src: s.src, alt: s.alt, cap: s.cap, cta: s.cta, onPick: () => pick(s.colour, s.card) }); };
+    window.zoomColour = (k) => { if (isColour(k)) openZoom({ art: itemArt({ colour: k, card: null }, { sample: SAMPLES[k], cls: 'max-h-[70vh]' }), cap: `${COLOURS[k].label} frame`, cta: `Choose ${COLOURS[k].label.toLowerCase()} →`, onPick: () => pick(k) }); };
+    window.zoomCard = (c) => { if (CARD_KEYS.includes(c)) openZoom({ art: itemArt({ colour: sampleColour(c), card: c }, { sample: SAMPLES[sampleColour(c)], cls: 'max-h-[70vh]' }), cap: `${CARDS[c].label} card`, cta: 'Choose this card →', onPick: () => pick(null, c) }); };
+    window.closeZoom = (restore = true) => {
+      const z = document.getElementById('zoom');
+      if (z.classList.contains('hidden')) return;
+      z.classList.add('hidden'); z.classList.remove('flex');
+      if (restore && zoomReturn && zoomReturn.isConnected) zoomReturn.focus({ preventScroll: true });
+      zoomReturn = null;
+    };
+    // keep Tab inside the open dialog
+    for (const id of ['zoom', 'crop-modal']) document.getElementById(id).addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const f = [...document.querySelectorAll(`#${id} button, #${id} [tabindex="0"]`)].filter(b => !b.disabled), i = f.indexOf(document.activeElement);
+      e.preventDefault();
+      f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (cropOpen()) closeCrop(); else closeZoom();
+    });
+
+    // ── Photo upload + round crop (the circle = the 58mm that shows) ──
+    let activeIdx = null, cropper = null, opening = false;
+    const fileInput = document.getElementById('fileInput');
+    const cropOpen = () => document.getElementById('crop-modal').style.display === 'flex';
+    window.triggerUpload = (i) => { if (submitting || opening || cropOpen()) return; activeIdx = i; fileInput.click(); };
+    window.photoTap = (i) => { if (submitting || opening || cropOpen()) return; if (state.items[i].photo) openCrop(i); else window.triggerUpload(i); };
+    const revoke = (u) => { if (u) { try { URL.revokeObjectURL(u); } catch (_) {} } };
+    const CANT_OPEN = "We couldn't open that photo — please choose a JPG or PNG.";
+    const loadImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+    const toJpeg = (cv) => new Promise(r => cv.toBlob(r, 'image/jpeg', 0.95));
+    // The chosen file, the right way up and no bigger than we need (so every phone can crop it), as a JPEG blob URL
+    async function normalise(file) {
+      const src = URL.createObjectURL(file);
+      try {
+        const img = await loadImg(src), w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) throw new Error('empty');
+        const s = Math.min(1, 4000 / Math.max(w, h));
+        const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * s)); cv.height = Math.max(1, Math.round(h * s));
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        const blob = await toJpeg(cv);
+        if (!blob) throw new Error('canvas');
+        return URL.createObjectURL(blob);
+      } finally { revoke(src); }
+    }
+    fileInput.addEventListener('change', async (e) => {
+      const f = e.target.files[0]; fileInput.value = '';
+      if (!f || activeIdx == null || opening || submitting) return;
+      const idx = activeIdx, it = state.items[idx];
+      // nothing else can be changed until it's open, or the photo could land on the wrong magnet
+      opening = true;
+      renderItems(); render(); refocus(`${idx}-up`);
+      let src;
+      try { src = await normalise(f); } catch (_) { src = null; }
+      opening = false;
+      renderItems(); render(); refocus(`${idx}-up`);
+      if (!src) { alert(CANT_OPEN); return; }
+      // The current photo stays until the new one is saved
+      it.prev = { origSrc: it.origSrc, photo: it.photo, box: it.box };
+      it.origSrc = src; it.photo = null; it.box = null;
+      openCrop(idx);
+    });
+    function openCrop(i) {
+      activeIdx = i;
+      const it = state.items[i];
+      document.getElementById('crop-hint').textContent = 'Everything inside the circle shows. Drag to move it, pinch or use the buttons to resize.';
+      document.getElementById('crop-image').src = it.origSrc;
+      document.getElementById('crop-modal').style.display = 'flex';
+      startCropper(it.box || null);
+      document.getElementById('crop-save').focus();
+    }
+    function startCropper(data) {
+      if (cropper) cropper.destroy();
+      cropper = new Cropper(document.getElementById('crop-image'), {
+        aspectRatio: 1, viewMode: 1, autoCropArea: 1, dragMode: 'move', background: false, guides: false, center: false,
+        checkOrientation: false, responsive: false, data, minCropBoxWidth: 40
+      });
+    }
+    // turning the phone round: same circle, redrawn to fit (the cropper's own resizing would shrink it)
+    let turnTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(turnTimer);
+      turnTimer = setTimeout(() => {
+        if (!cropper || !cropper.ready || saving || !cropOpen()) return;
+        const el = document.getElementById('crop-box'), was = cropper.getContainerData();
+        if (Math.abs(was.width - el.clientWidth) < 2 && Math.abs(was.height - el.clientHeight) < 2) return;
+        startCropper(cropper.getData());
+      }, 150);
+    });
+    // keyboard: arrows move the circle; buttons (and + / -) make it bigger or smaller
+    // Zoom in enlarges the photo inside the circle. Zoom out shrinks it back to fit, then widens the circle.
+    window.cropSize = (f) => {
+      if (!cropper || !cropper.ready) return;
+      const d = cropper.getData(), cv = cropper.getCanvasData(), cb = cropper.getCropBoxData(), box = cropper.getContainerData();
+      const nw = cv.naturalWidth, nh = cv.naturalHeight, max = Math.min(nw, nh), min = Math.min(60, max);
+      const ratio = cv.width / nw, fit = Math.min(box.width / nw, box.height / nh);
+      const mid = { x: cb.left + cb.width / 2, y: cb.top + cb.height / 2 };
+      if (f < 1) {
+        const g = Math.max(f, min / d.width);
+        if (g < 0.999) cropper.zoomTo(ratio / g, mid);
+        return;
+      }
+      // the photo can't get smaller than the circle, so this never leaves a gap
+      const least = Math.max(fit, cb.width / max);
+      if (ratio > least * 1.001) { cropper.zoomTo(Math.max(least, ratio / f), mid); return; }
+      // a pinch can leave part of the photo outside the box: bring it back in so the circle has room to grow
+      const within = (v, size, room) => size > room ? v : Math.min(room - size, Math.max(0, v));
+      cropper.setCanvasData({ left: within(cv.left, cv.width, box.width), top: within(cv.top, cv.height, box.height) });
+      const w = Math.min(max, d.width * f);
+      const x = Math.min(nw - w, Math.max(0, d.x + (d.width - w) / 2)), y = Math.min(nh - w, Math.max(0, d.y + (d.height - w) / 2));
+      cropper.setData({ x, y, width: w, height: w });
+    };
+    function cropMove(dx, dy) {
+      if (!cropper || !cropper.ready) return;
+      const d = cropper.getData(), cv = cropper.getCanvasData(), st = d.width * 0.03;
+      const x = Math.min(cv.naturalWidth - d.width, Math.max(0, d.x + dx * st)), y = Math.min(cv.naturalHeight - d.height, Math.max(0, d.y + dy * st));
+      cropper.setData({ x, y, width: d.width, height: d.height });
+      // the circle is at the edge of the box: slide the photo under it instead
+      const now = cropper.getData(), k = cv.width / cv.naturalWidth;
+      cropper.move((now.x - x) * k, (now.y - y) * k);
+    }
+    document.getElementById('crop-box').addEventListener('keydown', (e) => {
+      const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (m) { e.preventDefault(); cropMove(...m); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); cropSize(1 / 1.1); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); cropSize(1.1); }
+    });
+    // The photo we keep: a square as big as the 70mm circle we cut, with the customer's circle (58mm) in its
+    // middle. Past the photo's own edges it's mirrored, so the part that wraps round the edge is never blank.
+    async function discPhoto(src, box) {
+      const img = await loadImg(src), w = img.naturalWidth, h = img.naturalHeight;
+      const s = box ? box.width : Math.min(w, h);
+      const cx = box ? box.x + box.width / 2 : w / 2, cy = box ? box.y + box.height / 2 : h / 2;
+      const full = s * CUT_MM / FRONT_MM, out = Math.max(1, Math.round(Math.min(1600, full))), k = out / full;
+      const cv = document.createElement('canvas'); cv.width = cv.height = out;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out, out);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, out, out);   // under the tiles, so no hairline of white shows where they meet
+      for (const [fx, fy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [0, 0]]) {
+        ctx.setTransform(k, 0, 0, k, out / 2 - cx * k, out / 2 - cy * k);
+        if (fx === -1) ctx.scale(-1, 1);
+        if (fx === 1) { ctx.translate(2 * w, 0); ctx.scale(-1, 1); }
+        if (fy === -1) ctx.scale(1, -1);
+        if (fy === 1) { ctx.translate(0, 2 * h); ctx.scale(1, -1); }
+        ctx.drawImage(img, 0, 0);
+      }
+      const blob = await toJpeg(cv);
+      return blob ? { blob, preview: URL.createObjectURL(blob), small: s < 450 } : null;
+    }
+    // a new photo is in: forget the one it replaced
+    function dropPrev(it) {
+      if (it.prev) { if (it.prev.origSrc !== it.origSrc) revoke(it.prev.origSrc); if (it.prev.photo) revoke(it.prev.photo.preview); it.prev = null; }
+    }
+    function hideCrop() {
+      if (cropper) { cropper.destroy(); cropper = null; }
+      document.getElementById('crop-modal').style.display = 'none';
+    }
+    let saving = false;
+    window.closeCrop = async () => {
+      if (saving) return;
+      hideCrop();
+      const idx = activeIdx, it = state.items[idx];
+      if (it && !it.photo && it.origSrc) {
+        if (it.prev && it.prev.photo) {
+          // cancelled a replacement: keep the photo they already had
+          revoke(it.origSrc); Object.assign(it, { origSrc: it.prev.origSrc, photo: it.prev.photo, box: it.prev.box, prev: null });
+        } else {
+          // cancelled a first photo → use its middle so the bauble isn't left empty
+          saving = true;
+          try { it.photo = await discPhoto(it.origSrc, null); } catch (_) {}
+          saving = false;
+          if (it.photo) dropPrev(it);
+          else {
+            revoke(it.origSrc); it.origSrc = null; it.prev = null;
+            alert(CANT_OPEN);
+          }
+        }
+      }
+      renderItems(); render();
+      refocus(`${idx}-photo`);
+    };
+    document.getElementById('crop-save').onclick = async () => {
+      if (!cropper || saving) return;
+      if (!cropper.ready) { document.getElementById('crop-hint').textContent = 'Still opening your photo — one moment…'; return; }
+      saving = true;
+      const idx = activeIdx, it = state.items[idx], box = cropper.getData();
+      let p = null;
+      try { p = await discPhoto(it.origSrc, box); } catch (_) {}
+      saving = false;
+      if (!p) { document.getElementById('crop-hint').textContent = "That didn't save — please try again."; return; }
+      if (it.photo) revoke(it.photo.preview);   // re-crop of the same photo
+      it.photo = p; it.box = { x: box.x, y: box.y, width: box.width, height: box.height };
+      dropPrev(it);
+      hideCrop();
+      renderItems(); render();
+      refocus(`${idx}-photo`);
+    };
+
+    // ── Options ──
+    window.setDelivery = (val) => {
+      if (!Object.hasOwn(SHIP, val)) return;
+      state.delivery = val;
+      const act = "border-primary bg-primary/5 gold-glow", inact = "bg-white border-border";
+      for (const [k, id] of [['GI_COLLECT', 'collect'], ['GI_DELIVER', 'deliver'], ['GB', 'uk']]) {
+        const b = document.getElementById(`del-${id}`);
+        b.className = `p-6 rounded-xl border-2 transition-all duration-300 text-left ${k === 'GB' ? 'sm:col-span-2 ' : ''}${val === k ? act : inact}`;
+        b.setAttribute('aria-pressed', String(val === k));
+        document.getElementById(`icon-${id}`).classList.toggle('text-primary', val === k);
+      }
+      render();
+    };
+    window.setSocial = (val) => {
+      state.social = val;
+      const act = "border-primary bg-primary/5 gold-glow", inact = "bg-white border-border";
+      for (const [k, id] of [[true, 'yes'], [false, 'no']]) {
+        const b = document.getElementById(`soc-${id}`);
+        b.className = `p-6 rounded-xl border-2 transition-all duration-300 text-center ${val === k ? act : inact}`;
+        b.setAttribute('aria-pressed', String(val === k));
+        document.getElementById(`icon-${id}`).classList.toggle('text-primary', val === k);
+      }
+      render();
+    };
+    window.checkContact = () => {
+      state.email = document.getElementById('email').value.trim();
+      state.phone = document.getElementById('phone').value.trim();
+      render();
+    };
+
+    function buildReview() {
+      const p = price(), ship = SHIP[state.delivery] || 0, n = state.qty;
+      document.getElementById('review-items').innerHTML = state.items.map((it, i) => `
+        <div class="bg-white border border-border rounded-2xl p-3 w-[calc(50%-0.375rem)] sm:w-44">
+          <div class="w-28 max-w-full mx-auto">${itemArt(it, { photo: it.photo ? it.photo.preview : null, cls: 'card-pop rounded-sm' })}</div>
+          <p class="text-xs font-semibold mt-2">${n > 1 ? `Magnet ${i + 1}` : 'Your magnet'}</p>
+          <p class="text-[11px] text-muted-foreground">${COLOURS[it.colour].label} frame<br>${it.card ? CARDS[it.card].label + ' card' : 'No card'}</p>
+        </div>`).join('');
+      document.getElementById('sum-pack').innerText = n === 1 ? `1 snap-in magnet${state.items[0].card ? ' + card' : ''}` : `${n} snap-in magnets`;
+      document.getElementById('sum-pack-price').innerText = money(p);
+      // same maths as functions/api/checkout.js: percent codes, or a gift voucher's balance (up to the price)
+      const discount = state.discountPct ? Math.round(p * state.discountPct) / 100 : Math.min(p, state.voucherValue || 0);
+      const dRow = document.getElementById('sum-discount-row');
+      if (discount > 0) {
+        dRow.style.display = 'flex';
+        document.getElementById('sum-discount-label').innerText = `Discount (${state.voucherCode})`;
+        document.getElementById('sum-discount-amt').innerText = `-${money(discount)}`;
+      } else { dRow.style.display = 'none'; }
+      document.getElementById('sum-delivery').innerText = state.delivery === 'GB' ? 'UK delivery' : state.delivery === 'GI_DELIVER' ? 'Gibraltar delivery' : 'Collection';
+      document.getElementById('sum-delivery-price').innerText = ship ? money(ship) : 'Free';
+      document.getElementById('sum-total').innerText = money((p - discount) + ship);
+      window.mmBasketPrefill = {
+        email: state.email, phone: state.phone, shipping: state.delivery,
+        social: state.social === true ? 'yes' : state.social === false ? 'no' : undefined
+      };
+    }
+
+    function showStep() {
+      render();
+      if (state.step === 1) document.getElementById('builder').scrollIntoView(); else window.scrollTo({ top: 0 });
+      (document.querySelector(`#step-${state.step} h2`) || document.querySelector('#builder h2'))?.focus({ preventScroll: true });
+    }
+    // The phone's own Back button goes back one step too (leaving the page would lose the photos)
+    const goTo = (n) => {
+      state.step = n;
+      if (n === TOTAL_STEPS) buildReview();
+      showStep();
+    };
+    window.goBack = () => {
+      if (submitting || state.step <= 1) return;
+      if (history.state?.snapStep === state.step) history.back(); else goTo(state.step - 1);
+    };
+    window.goNext = () => {
+      if (submitting || opening || document.getElementById('btn-next').disabled) return;
+      if (state.step < TOTAL_STEPS) {
+        goTo(state.step + 1);
+        history.pushState({ snapStep: state.step }, '');
+      } else submitOrder();
+    };
+    if (history.state) history.replaceState(null, '');   // after a reload we start again at step 1
+    window.addEventListener('popstate', (e) => {
+      const n = e.state?.snapStep || 1;
+      if (n === state.step) return;
+      if (submitting) { if (n < state.step) history.pushState({ snapStep: state.step }, ''); return; }
+      closeZoom(false);
+      if (n < state.step) goTo(n);
+      else history.back();   // Forward, or an old entry after a reload: steps are only moved on with Continue
+    });
+
+    let submitting = false;
+    let sent = null;   // the last order made from this page: { key, blobs, orderId, done (photos uploaded), added (in the basket) }
+    const BASKET_LABEL = document.getElementById('basket-btn-sn').innerHTML;
+    async function submitOrder(opts = {}) {
+      const { addToBasket = false } = opts;
+      if (submitting || opening || saving || !ready()) return;
+      const btn = addToBasket ? document.getElementById('basket-btn-sn') : document.getElementById('btn-next');
+
+      if (!addToBasket && window.mmBasket?.isEnabled() && window.mmBasket?.getCount() > 0) {
+        const count = window.mmBasket.getCount();
+        if (confirm(`You have ${count} item${count > 1 ? 's' : ''} in your basket. Add this to your basket and pay for everything together?`)) {
+          submitOrder({ addToBasket: true }); return;
+        }
+      }
+
+      submitting = true;
+      btn.disabled = true;
+      btn.innerHTML = addToBasket ? 'Adding...' : '<i data-lucide="loader-2" class="w-4 h-4 animate-spin hidden min-[375px]:block"></i> Processing…';
+
+      try {
+        const items = state.items.map(it => ({ colour: it.colour, card: it.card, blob: it.photo.blob })), qty = state.qty, p = price();
+        const payload = {
+          email: addToBasket ? 'basket@draft.local' : state.email,
+          phone: addToBasket ? '00000000000' : state.phone,
+          socialPermission: addToBasket ? 'yes' : state.social,
+          shippingMethod: addToBasket ? 'GI_COLLECT' : state.delivery,
+          productType: 'snap_in',
+          packSize: qty,
+          snapIns: items.map(it => ({ colour: it.colour, card: it.card })),
+          basketDraft: addToBasket || undefined
+        };
+        // Trying again after a hiccup, or adding the very same thing twice, carries on with the order already made
+        const same = (a) => a && a.key === sentKey && a.blobs.length === items.length && a.blobs.every((b, i) => b === items[i].blob)
+          && (!a.added || window.mmBasket?.getItems().some(b => b.orderId === a.orderId));
+        const sentKey = JSON.stringify([payload, addToBasket ? '' : state.voucherCode]);
+        if (!same(sent)) {
+          const res = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || "We couldn't create your order — please try again."); }
+          sent = { key: sentKey, blobs: items.map(it => it.blob), orderId: (await res.json()).orderId, done: new Set(), added: false };
+        }
+        const order = sent, orderId = order.orderId;
+
+        // one at a time: the server appends each photo to the order record
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (order.done.has(i)) continue;
+          btn.innerText = `Photo ${i + 1} of ${items.length}…`;
+          const name = `snap${i + 1}-${it.colour}-${it.card || 'none'}.jpg`;
+          let ok = false;
+          for (let attempt = 1; attempt <= 4 && !ok; attempt++) {
+            try {
+              const form = new FormData();
+              form.append("file", it.blob, name);
+              const r = await fetch(`/api/upload?orderId=${orderId}&filename=${encodeURIComponent(name)}`, { method: "POST", body: form });
+              if (r.ok) { const j = await r.json().catch(() => ({})); if (j.ok || j.key) ok = true; }
+            } catch (e) {}
+            if (!ok && attempt < 4) await new Promise(res => setTimeout(res, 700 * attempt));
+          }
+          if (!ok) throw new Error("A photo didn't upload — please check your connection and try again.");
+          order.done.add(i);
+        }
+
+        if (addToBasket) {
+          order.added = true;
+          window.mmBasket.add(orderId, `🎄 Christmas Snap-In Magnet${qty > 1 ? 's ×' + qty : ''}`, p);
+          btn.innerHTML = '🛒 Added!';
+          setTimeout(() => { btn.disabled = false; btn.innerHTML = BASKET_LABEL; }, 2000);
+          submitting = false;
+          return;
+        }
+
+        btn.innerText = "Redirecting...";
+        const ckRes = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, email: state.email, country: state.delivery, productType: 'snap_in', voucherCode: state.voucherCode || undefined }) });
+        const { checkoutUrl } = ckRes.ok ? await ckRes.json() : {};
+        if (!checkoutUrl) throw new Error("Couldn't start checkout. Your order is saved — please try again.");
+        sent = null;
+        window.location.href = checkoutUrl;
+      } catch (e) {
+        console.error(e);
+        alert(e.message || "Error creating order. Please try again.");
+        submitting = false;
+        btn.disabled = false;
+        if (addToBasket) btn.innerHTML = BASKET_LABEL;
+        render();
+      }
+    }
+
+    // back from Stripe with the Back button (page restored from cache): allow submitting again
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { submitting = false; render(); } });
+
+    renderPacks();
+    renderItems();
+    render();
+    // keep the floating Basket button clear of the price bar, however tall that is
+    new ResizeObserver(() => document.body.style.setProperty('--bar-h', document.getElementById('bar').offsetHeight + 'px')).observe(document.getElementById('bar'));
+  </script>
+  <script src="./basket.js"></script>
+</body>
+</html>

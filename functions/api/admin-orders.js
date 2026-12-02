@@ -58,6 +58,7 @@ export async function onRequest({ request, env }) {
             baubleCards: o.baubleCards || undefined,
             magnetCards: o.magnetCards || undefined,
             colourWipeDesigns: o.colourWipeDesigns || undefined,
+            snapIns: o.snapIns || undefined,
             mothersPackage: o.mothersPackage,
             event: o.event,
             eventId: o.eventId,

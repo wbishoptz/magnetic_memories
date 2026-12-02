@@ -2433,12 +2433,14 @@
       // wraps round the edge is photo, not white. OPENER/MIRROR goes on the tucked rim.
       const BG_FIT = { cut: 70, front: 58, crease: 65, edge: 'wrap' };
 
-      // Customer photo -> one round disc ({ data, mm }); a non-square photo is centre-cropped
-      async function loadBadgeDisc(src, label) {
+      // Customer photo -> one round disc ({ data, mm }); a non-square photo is centre-cropped.
+      // fullCut = the saved photo already covers the whole cut circle (snap-in magnets), so the
+      // customer's 58mm circle is its middle; otherwise the saved photo is just the 58mm circle.
+      async function loadBadgeDisc(src, label, fullCut) {
         const img = await loadImg(src);
         const w = img.naturalWidth, h = img.naturalHeight;
         if (!w || !h) throw new Error('Image could not be decoded');
-        const side = Math.min(w, h), crop = { x: (w - side) / 2, y: (h - side) / 2, w: side, h: side };
+        const side = Math.min(w, h) * (fullCut ? BG_FIT.front / BG_FIT.cut : 1), crop = { x: (w - side) / 2, y: (h - side) / 2, w: side, h: side };
         return R58.renderDisc((ctx, k) => R58.paintPhotoDisc(ctx, k, img, crop, w, h, BG_FIT), { cut: BG_FIT.cut, crease: BG_FIT.crease, tag: label || null });
       }
       // Grey stand-in disc (same size) for a photo that failed to load
@@ -2455,7 +2457,9 @@
         if (freshStart) pdf.addPage();
         R58.placeDiscs(pdf, R58.layout('letter', BG_FIT.cut), items, [
           `58MM BADGES - cut on the circle (${BG_FIT.cut} mm) - the middle ${BG_FIT.front} mm shows on the front, the rest wraps round the edge`,
-          items.some(it => it.label) ? 'OPENER / MIRROR is printed on each disc\'s tucked rim (bottom) - read it before pressing.' : '',
+          items.some(it => it.snap)
+            ? `${items.some(it => it.label && !it.snap) ? 'OPENER / MIRROR, or snap' : 'Snap'}-in number + frame + card + order code on each disc's tucked rim (bottom) - read it before pressing.`
+            : items.some(it => it.label) ? 'OPENER / MIRROR is printed on each disc\'s tucked rim (bottom) - read it before pressing.' : '',
         ].filter(Boolean));
       }
 
@@ -2475,6 +2479,7 @@
       function productKind(o) {
         if (o.productType === 'keyring') return 'keyring';
         if (o.productType === 'bundle') return 'badge';   // 58mm openers / mirror keyrings
+        if (o.productType === 'snap_in') return 'badge';  // 🎄 snap-in magnets: a 58mm round photo magnet each
         if (o.productType === 'large_magnet') return null; // 65×90 template coming separately
         if (o.productType === 'flexi') return null;
         if (o.productType === 'santa_letter') return null; // 🎅 letter + Santa Cam are pre-made: no photos, nothing to print
@@ -2550,6 +2555,56 @@
       // CSV cell: "red/berries|silver/wreath" (known keys only, '?' for anything else)
       function baubleCardsCsv(o) {
         return baubleCardList(o).map(b => `${baubleColour(b.colour) ? b.colour : '?'}/${baubleCardDesign(b.card) ? b.card : '?'}`).join('|');
+      }
+
+      // 🎄 Christmas snap-in magnet (order.snapIns holds [{ colour, card }], one per magnet, card null =
+      // no card): the customer's photo as a 58mm round magnet (pressed with mylar, same disc as the
+      // openers / mirrors) that snaps into a 3D-printed bauble frame with a tree on the back, on the
+      // chosen printed card or on its own. The saved photo is a square as big as the whole 70mm cut
+      // circle: the middle 58mm is what the customer chose, the rest wraps round the edge.
+      const SNAP_COLOURS = {
+        red:    { label: 'Red',    tag: 'RED',    swatch: '#b3262e' },
+        green:  { label: 'Green',  tag: 'GREEN',  swatch: '#1d7a5c' },
+        bronze: { label: 'Bronze', tag: 'BRONZE', swatch: '#a08a64' }
+      };
+      const SNAP_CARDS = {
+        snowy:         { label: 'Snowy Santa',            tag: 'SNOWY SANTA',   img: './mcard-card-snowy-sm.jpg' },
+        wreath:        { label: 'Pine Wreath',            tag: 'WREATH',        img: './bauble-card-wreath-sm.jpg' },
+        green_check:   { label: 'Green Gingham',          tag: 'GREEN GINGHAM', img: './mcard-card-green_check-sm.jpg' },
+        red_check:     { label: 'Red Gingham',            tag: 'RED GINGHAM',   img: './mcard-card-red_check-sm.jpg' },
+        holly:         { label: 'Holly Border',           tag: 'HOLLY',         img: './mcard-card-holly-sm.jpg' },
+        tree:          { label: 'Christmas Tree',         tag: 'TREE',          img: './mcard-card-tree-sm.jpg' },
+        green_stripes: { label: 'Green Stripes',          tag: 'GREEN STRIPES', img: './bauble-card-stripes-sm.jpg' },
+        stripes:       { label: 'Happy Holidays Stripes', tag: 'HH STRIPES',    img: './mcard-card-stripes-sm.jpg' }
+      };
+      const SNAP_KEY_RE = /snap(\d+)-(red|green|bronze)-(none|snowy|wreath|green_check|red_check|holly|tree|green_stripes|stripes)\b/i;
+      // Known key -> info, anything else -> null (never trust the stored value)
+      function snapColour(c) {
+        return typeof c === 'string' && Object.prototype.hasOwnProperty.call(SNAP_COLOURS, c) ? SNAP_COLOURS[c] : null;
+      }
+      function snapCard(c) {
+        return typeof c === 'string' && Object.prototype.hasOwnProperty.call(SNAP_CARDS, c) ? SNAP_CARDS[c] : null;
+      }
+      function snapInList(o) {
+        return Array.isArray(o.snapIns) ? o.snapIns.filter(s => s && typeof s === 'object') : [];
+      }
+      function snapInQty(o) {
+        return Number(o.packSize) || snapInList(o).length || 1;
+      }
+      // Short code so discs from different orders on one sheet can't be mixed up (also on the order's panel)
+      function snapOrderCode(o) {
+        return String(o.orderId || '').replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
+      }
+      // …_snap2-green-snowy.jpg → "S2 GREEN · SNOWY SANTA", …_snap1-red-none.jpg → "S1 RED · NO CARD"
+      function snapInLabel(key) {
+        const m = String(key).match(SNAP_KEY_RE);
+        if (!m) return 'SNAP-IN';
+        const c = m[3].toLowerCase();
+        return `S${m[1]} ${SNAP_COLOURS[m[2].toLowerCase()].tag} · ${c === 'none' ? 'NO CARD' : SNAP_CARDS[c].tag}`;
+      }
+      // CSV cell: "red/snowy|green/none" (known keys only, '?' for anything else)
+      function snapInsCsv(o) {
+        return snapInList(o).map(s => `${snapColour(s.colour) ? s.colour : '?'}/${s.card == null ? 'none' : (snapCard(s.card) ? s.card : '?')}`).join('|');
       }
 
       // 🎄 Christmas magnet card (order.magnetCards holds [{ card, orientation, frame }], one per
@@ -2690,17 +2745,25 @@
             failed.push({ who, what: 'list' }); // report it instead of silently dropping the order
             continue;
           }
-          const imgs = (data.images || []).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)));
+          let imgs = (data.images || []).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)));
+          const isSnap = o.productType === 'snap_in';
+          // 🎄 snap-in magnets: exactly one disc per magnet ordered (the last copy, if a shaky upload stored a
+          // photo twice). A missing photo prints as a grey disc and is reported, like one that won't load.
+          if (isSnap) {
+            const n = (img) => Number((String(img.key).match(SNAP_KEY_RE) || [])[1]);
+            imgs = Array.from({ length: snapInQty(o) }, (_, i) => imgs.filter(img => n(img) === i + 1).pop() || { key: '', missing: i + 1 });
+          }
           imgs.forEach((img, idx) => {
             raw.push({
               kind,
               who,
               ticket: o.raffleNumber,
               isEvent: !!o.eventId,
-              label: kind === 'keyring' ? keyringLabel(img.key, idx) : (kind === 'badge' ? badgeLabel(img.key)
+              snap: isSnap,
+              label: kind === 'keyring' ? keyringLabel(img.key, idx) : isSnap ? `${img.missing ? `S${img.missing} NO PHOTO` : snapInLabel(img.key)} · ${snapOrderCode(o)}` : (kind === 'badge' ? badgeLabel(img.key)
                    : (o.productType === 'ornament' ? ornamentLabel(img.key)
                    : (o.productType === 'bauble_card' ? baubleCardLabel(img.key) : null))),
-              src: `/api/admin-order-image?orderId=${o.orderId}&objectKey=${encodeURIComponent(img.key)}&key=${encodeURIComponent(adminKey)}`
+              src: img.missing ? 'data:,' : `/api/admin-order-image?orderId=${o.orderId}&objectKey=${encodeURIComponent(img.key)}&key=${encodeURIComponent(adminKey)}`
             });
           });
         }
@@ -2709,9 +2772,9 @@
           if (onProgress) onProgress(i + 1, raw.length);
           if (raw[i].kind === 'badge') {
             let disc;
-            try { disc = await loadBadgeDisc(raw[i].src, raw[i].label); }
+            try { disc = await loadBadgeDisc(raw[i].src, raw[i].label, raw[i].snap); }
             catch { disc = failedBadgeDisc(raw[i].who, raw[i].label); failed.push({ who: raw[i].who, what: 'photo' }); }
-            badges.push({ ...disc, label: raw[i].label });
+            badges.push({ ...disc, label: raw[i].label, snap: raw[i].snap });
             continue;
           }
           let data;
@@ -2826,14 +2889,15 @@
 
       document.getElementById("download-csv-btn").addEventListener("click", () => {
         if (!filteredOrders.length) { alert("No orders to export."); return; }
-        const rows = [["orderId", "email", "phone", "packSize", "price", "status", "shipping", "bingoNumber", "createdAt", "productType", "ornamentDesigns", "santaLetters", "baubleCards", "magnetCards", "colourWipeDesigns"]];
+        const rows = [["orderId", "email", "phone", "packSize", "price", "status", "shipping", "bingoNumber", "createdAt", "productType", "ornamentDesigns", "santaLetters", "baubleCards", "magnetCards", "colourWipeDesigns", "snapIns"]];
         for (const o of filteredOrders) rows.push([
             o.orderId, o.email || "", o.phone || "", o.packSize ?? "", o.price ?? "", o.status || "", o.shippingMethod || "COLLECT", o.bingoNumber || "", o.createdAt || "",
             o.productType || "", Array.isArray(o.ornamentDesigns) ? o.ornamentDesigns.join("|") : "",
             o.productType === 'santa_letter' ? santaLettersCsv(o) : "",
             o.productType === 'bauble_card' ? baubleCardsCsv(o) : "",
             o.productType === 'magnet_card' ? magnetCardsCsv(o) : "",
-            o.productType === 'colour_wipe' ? colourWipeCsv(o) : ""
+            o.productType === 'colour_wipe' ? colourWipeCsv(o) : "",
+            o.productType === 'snap_in' ? snapInsCsv(o) : ""
         ]);
         const csv = rows.map(r => r.map(v => String(v).replace(/"/g, '""').includes(",") ? `"${String(v).replace(/"/g, '""')}"` : String(v)).join(",")).join("\n");
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "magnetic-memories-orders.csv";
@@ -2921,7 +2985,13 @@
                 const info = colourWipeDesign(d);
                 return info ? `${d} ${info.label}` : '';
               }).join(' ')}` : '';
-          return `${o.orderId} ${o.email} ${o.phone}${ornTxt}${santaTxt}${baubleTxt}${mcardTxt}${cwipeTxt}`.toLowerCase().includes(q);
+          // 🎄 Snap-in magnets: findable by "snap_in" / "snap in" / "snap-in" / colour + card keys and names / "no card"
+          const snapTxt = o.productType === 'snap_in'
+            ? ` ${o.productType} snap in snap-in magnet ${snapInList(o).map(s => {
+                const c = snapColour(s.colour), d = snapCard(s.card);
+                return `${c ? `${s.colour} ${c.label}` : ''} ${s.card == null ? 'no card' : d ? `${s.card} ${d.label}` : ''}`;
+              }).join(' ')}` : '';
+          return `${o.orderId} ${o.email} ${o.phone}${ornTxt}${santaTxt}${baubleTxt}${mcardTxt}${cwipeTxt}${snapTxt}`.toLowerCase().includes(q);
         });
         renderOrders(); 
         if(currentMode === 'orders') updatePackSummary();
@@ -2931,7 +3001,7 @@
         if (!orders.length) { document.getElementById("pack-summary").textContent = "Pack summary: –"; return; }
         const counts = new Map();
         for (const o of filteredOrders) {
-          if (!o.packSize && !o.frameStyle && o.productType !== 'keyring' && o.productType !== 'ornament' && o.productType !== 'santa_letter' && o.productType !== 'bauble_card' && o.productType !== 'magnet_card' && o.productType !== 'colour_wipe') continue;
+          if (!o.packSize && !o.frameStyle && o.productType !== 'keyring' && o.productType !== 'ornament' && o.productType !== 'santa_letter' && o.productType !== 'bauble_card' && o.productType !== 'magnet_card' && o.productType !== 'colour_wipe' && o.productType !== 'snap_in') continue;
           let k = String(o.packSize || o.frameStyle);
           if (k.startsWith("voucher_")) {
              k = "Voucher £" + k.split("_")[1];
@@ -2945,6 +3015,8 @@
              k = "Santa Letter";
           } else if (o.productType === 'colour_wipe') {
              k = "Colour & Wipe Set";
+          } else if (o.productType === 'snap_in') {
+             k = "Snap-In Magnet";
           } else if (o.productType === 'keyring') {
              k = "Double-Sided Keyring";
           } else if (o.productType === 'frame' || o.productType === 'frames') {
@@ -2956,6 +3028,7 @@
           counts.set(k, (counts.get(k) || 0) + (o.productType === 'santa_letter' ? santaLetterQty(o)   // letters, not orders
             : o.productType === 'bauble_card' ? baubleCardQty(o)                                        // 🎄 cards, not orders
             : o.productType === 'magnet_card' ? magnetCardQty(o)
+            : o.productType === 'snap_in' ? snapInQty(o)                                                // 🎄 magnets, not orders
             : o.productType === 'colour_wipe' ? colourWipeQty(o) : 1));                                // 🖍️ sets, not orders
           // 🎄 3D-printed frames for magnet cards are their own thing to make: count them too
           if (o.productType === 'magnet_card' && magnetCardFrames(o)) counts.set("Magnet Card Frame", (counts.get("Magnet Card Frame") || 0) + magnetCardFrames(o));
@@ -3040,6 +3113,10 @@
               const cwQty = colourWipeQty(o);
               packDisplay = `🖍️ Colour &amp; Wipe${cwQty > 1 ? ` ×${cwQty}` : ''}`;
               style = 'style="color: #a78bfa; font-weight:700;"';
+          } else if (o.productType === 'snap_in') {
+              const snQty = snapInQty(o);
+              packDisplay = `🎄 Snap-In Magnet${snQty > 1 ? ` ×${snQty}` : ''}`;
+              style = 'style="color: #34d399; font-weight:700;"';
           } else if (o.productType === 'large_magnet') {
               packDisplay = `🧲 ${o.packSize} Large Magnets (65×90)`;
               style = 'style="color: #38bdf8; font-weight:600;"';
@@ -3328,6 +3405,36 @@
               html += `<div class="field-label" style="color:#4ade80;">Photo Bauble Card</div>
                        <div class="field-value" style="font-size:1.1em; font-weight:bold; word-break:normal;">🎄 ${bcQty} photo bauble card${bcQty === 1 ? '' : 's'} (bauble + photo magnet + card)</div>${rows || '<div class="field-value" style="color:#9ca3af;">Baubles not recorded (see filenames)</div>'}`;
               html += `<div class="field-value" style="background:#111827; padding:8px 10px; border-radius:8px; font-weight:600; word-break:normal;">📦 Pack: ${packParts.join(' · ')}</div>`;
+          } else if (order.productType === 'snap_in') {
+              // 🎄 A 58mm round photo magnet in a 3D-printed bauble frame (chosen colour), on the chosen
+              // printed card or with no card. Magnet N's photo and printed disc are tagged "SN …".
+              const snaps = snapInList(order);
+              const snQty = snapInQty(order);
+              const colourCount = new Map(), cardCount = new Map();
+              let oddColours = 0, oddCards = 0, noCards = 0;
+              const rows = snaps.map((s, i) => {
+                const cInfo = snapColour(s.colour), dInfo = snapCard(s.card);
+                if (cInfo) colourCount.set(s.colour, (colourCount.get(s.colour) || 0) + 1); else oddColours++;
+                if (dInfo) cardCount.set(s.card, (cardCount.get(s.card) || 0) + 1); else if (s.card == null) noCards++; else oddCards++;
+                const swatch = `<span title="${cInfo ? escHtml(cInfo.label) : 'Unknown colour'}" style="width:26px; height:26px; border-radius:50%; border:5px ${cInfo ? `solid ${cInfo.swatch}` : 'dashed #6b7280'}; box-sizing:border-box; flex-shrink:0;"></span>`;
+                const thumb = dInfo ? `<img src="${dInfo.img}" alt="" style="width:34px; height:46px; object-fit:contain; border-radius:3px; flex-shrink:0;">` : `<span style="width:34px; flex-shrink:0;"></span>`;
+                const colourTxt = cInfo ? `${cInfo.label} frame` : `Frame (unknown colour: ${escHtml(s.colour)})`;
+                const cardTxt = dInfo ? `${dInfo.label} card` : s.card == null ? 'NO card' : `card (unknown design: ${escHtml(s.card)})`;
+                return `<div class="field-value" style="display:flex; align-items:center; gap:10px; word-break:normal;">${swatch}${thumb}<span>Magnet ${i + 1}: <span style="font-weight:bold;">${colourTxt}</span> · <span style="font-weight:bold;">${cardTxt}</span> · <span style="white-space:nowrap;">📷 photo S${i + 1}</span></span></div>`;
+              }).join('');
+              // Packing summary, e.g. "Pack: 3 round photo magnets (58mm) · frames: 2× Red, 1× Green · cards: 2× Snowy Santa · 1 without a card"
+              const packParts = [`${snQty} round photo magnet${snQty === 1 ? '' : 's'} (58mm)`];
+              const cTxt = Object.keys(SNAP_COLOURS).filter(k => colourCount.has(k)).map(k => `${colourCount.get(k)}× ${SNAP_COLOURS[k].label}`);
+              if (oddColours) cTxt.push(`${oddColours}× unknown colour`);
+              if (cTxt.length) packParts.push(`frames: ${cTxt.join(', ')}`);
+              const dTxt = Object.keys(SNAP_CARDS).filter(k => cardCount.has(k)).map(k => `${cardCount.get(k)}× ${SNAP_CARDS[k].label}`);
+              if (oddCards) dTxt.push(`${oddCards}× unknown design`);
+              if (dTxt.length) packParts.push(`cards: ${dTxt.join(', ')}`);
+              if (noCards) packParts.push(`${noCards} without a card`);
+              html += `<div class="field-label" style="color:#34d399;">Christmas Snap-In Magnet</div>
+                       <div class="field-value" style="font-size:1.1em; font-weight:bold; word-break:normal;">🎄 ${snQty} snap-in magnet${snQty === 1 ? '' : 's'} (bauble frame + 58mm photo magnet)</div>${rows || '<div class="field-value" style="color:#9ca3af;">Magnets not recorded (see filenames)</div>'}`;
+              html += `<div class="field-value" style="background:#111827; padding:8px 10px; border-radius:8px; font-weight:600; word-break:normal;">📦 Pack: ${packParts.join(' · ')}</div>`;
+              html += `<div class="field-value" style="font-size:12px; color:#9ca3af; word-break:normal;">Order code on each disc's rim: <b style="color:#e5e7eb;">${escHtml(snapOrderCode(order))}</b>. Photos are saved with a spare edge that wraps round the magnet: only the middle circle shows.</div>`;
           } else if (order.productType === 'magnet_card') {
               // 🎄 The customer's photo as a large 2.5×3.5″ magnet (portrait or landscape, cropped
               // by them) on the chosen printed card, optionally in a 3D-printed frame. Card N's photo
@@ -3486,6 +3593,7 @@
                       : m.productType === 'magnet_card' ? `🎄 Magnet Card ×${magnetCardQty(m)}`
                       : m.productType === 'santa_letter' ? `🎅 Santa Letter ×${santaLetterQty(m)}`
                       : m.productType === 'colour_wipe' ? `🖍️ Colour &amp; Wipe ×${colourWipeQty(m)}`
+                      : m.productType === 'snap_in' ? `🎄 Snap-In Magnet ×${snapInQty(m)}`
                       : (m.frameStyle ? `🖼️ ${m.frameStyle.charAt(0).toUpperCase() + m.frameStyle.slice(1)} Frame` : `🧲 ${m.packSize} magnets`);
               return `<a href="#" onclick="loadOrderDetails('${m.orderId}');return false;" style="color:#5eead4; text-decoration:underline;">${lbl} (£${Number(m.price || 0).toFixed(2)})</a>`;
             }).join(' · ');
@@ -3570,7 +3678,9 @@
             const bcCap = BAUBLE_KEY_RE.test(String(img.key)) ? `<div style="margin-top:3px; font-size:10px; font-weight:700; color:#86efac;">${escHtml(baubleCardLabel(img.key))}</div>` : '';
             // 🎄 magnet card photo: which card + its design, orientation and frame (C1 HOLLY · PORTRAIT · FRAME)
             const mcCap = MAGNET_CARD_KEY_RE.test(String(img.key)) ? `<div style="margin-top:3px; font-size:10px; font-weight:700; color:#fda4af;">${escHtml(magnetCardLabel(img.key))}</div>` : '';
-            h += `<div class="image-thumb"><img src="${src}">${ornCap}${bcCap}${mcCap}<a href="${src}&download=1">Download</a></div>`;
+            // 🎄 snap-in magnet photo: which magnet + frame colour + card it goes with (S1 RED · NO CARD)
+            const snCap = SNAP_KEY_RE.test(String(img.key)) ? `<div style="margin-top:3px; font-size:10px; font-weight:700; color:#6ee7b7;">${escHtml(snapInLabel(img.key))}</div>` : '';
+            h += `<div class="image-thumb"><img src="${src}">${ornCap}${bcCap}${mcCap}${snCap}<a href="${src}&download=1">Download</a></div>`;
         });
         document.getElementById("imgs").innerHTML = h + '</div>';
         lastImagesForOrder[id] = data.images;

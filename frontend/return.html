@@ -168,7 +168,7 @@
       }
 
       function statusMessage(status) {
-        const things = currentEventTag === 'SANTA_LETTER' ? 'letters' : currentEventTag === 'ORNAMENT' ? 'ornaments' : currentEventTag === 'BAUBLE_CARD' ? 'bauble cards' : currentEventTag === 'MAGNET_CARD' ? 'magnet cards' : currentEventTag === 'COLOUR_WIPE' ? 'colour & wipe sets' : 'magnets';
+        const things = currentEventTag === 'SANTA_LETTER' ? 'letters' : currentEventTag === 'ORNAMENT' ? 'ornaments' : currentEventTag === 'BAUBLE_CARD' ? 'bauble cards' : currentEventTag === 'MAGNET_CARD' ? 'magnet cards' : currentEventTag === 'COLOUR_WIPE' ? 'colour & wipe sets' : currentEventTag === 'SNAP_IN' ? 'snap-in magnets' : 'magnets';
         switch (status) {
           case "checkout_created": return "Waiting for payment...";
           case "paid": return `We've confirmed your payment. We'll start preparing your ${things} shortly.`;
@@ -220,6 +220,7 @@
             if (order.productType === 'bauble_card') currentEventTag = 'BAUBLE_CARD';
             if (order.productType === 'magnet_card') currentEventTag = 'MAGNET_CARD';
             if (order.productType === 'colour_wipe') currentEventTag = 'COLOUR_WIPE';
+            if (order.productType === 'snap_in') currentEventTag = 'SNAP_IN';
 
             loadingBlock.classList.add("hidden");
             errorBlock.classList.add("hidden");
@@ -272,6 +273,8 @@
                 ? `${order.packSize} Christmas magnet card${Number(order.packSize) === 1 ? '' : 's'}`
               : order.productType === 'colour_wipe'
                 ? `${order.packSize} Christmas colour & wipe set${Number(order.packSize) === 1 ? '' : 's'}`
+              : order.productType === 'snap_in'
+                ? `${order.packSize} Christmas snap-in magnet${Number(order.packSize) === 1 ? '' : 's'}`
                 : `${order.packSize} magnets`;
             priceMeta.textContent = (typeof order.price === "number") ? "£" + order.price.toFixed(2) : "—";
             createdMeta.textContent = order.createdAt || "—";
@@ -332,6 +335,7 @@
             else if (currentEventTag === 'BAUBLE_CARD') window.location.href = "/bauble-cards";
             else if (currentEventTag === 'MAGNET_CARD') window.location.href = "/magnet-cards";
             else if (currentEventTag === 'COLOUR_WIPE') window.location.href = "/colour-and-wipe";
+            else if (currentEventTag === 'SNAP_IN') window.location.href = "/snap-in-magnets";
             else window.location.href = "/magnets";
         }
       }

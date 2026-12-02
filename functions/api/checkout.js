@@ -9,6 +9,7 @@ import {
   BAUBLE_CARD_PRICES, baubleCardItems, baubleCardText,
   magnetCardItems, magnetCardTotal, magnetCardText, magnetCardFrames,
   colourWipeItems, colourWipeTotal, colourWipeText,
+  snapInItems, snapInTotal, snapInText,
   cleanVoucherCode, voucherBalance, holdVoucher, releaseVoucherHolds,
   jsonResponse,
   sendPaidEmail, sendBingoEmail, sendAdminEmail, sendPaidTelegram
@@ -135,6 +136,16 @@ export async function onRequestPost({ request, env }) {
       const text = colourWipeText(designs);
       productName = size === 1 ? 'Christmas Colour & Wipe Set' : `${size} Christmas Colour & Wipe Sets`;
       productDesc = (text ? text + ' — ' : '') + 'wipe-clean colouring with 3 pens';
+    } else if (productType === 'snap_in') {
+      const size = Number(packSizeRaw);
+      // Priced from the stored magnets (which must still match the pack size)
+      const magnets = snapInItems(kvOrder?.snapIns, size);
+      price = snapInTotal(magnets);
+      // Never send a £0 / missing price to Stripe (or open a session for a missing order)
+      if (!kvOrder || !price) return jsonResponse({ error: "Invalid snap-in magnet order." }, 400);
+      const text = snapInText(magnets);
+      productName = size === 1 ? 'Christmas Snap-In Magnet' : `${size} Christmas Snap-In Magnets`;
+      productDesc = 'Your photo on a 58mm magnet in a hanging bauble frame' + (text ? ' — ' + text : '');
     } else if (productType === 'large_magnet') {
       const size = Number(packSizeRaw);
       price = LARGE_MAGNET_PRICES[size] || 0;

@@ -279,6 +279,75 @@ export function colourWipeText(designs) {
   return colourWipeGroups(designs).join(', ');
 }
 
+// Christmas snap-in magnets: the customer's photo on a 58mm round magnet (pressed with mylar, cut
+// and printed like the bottle openers / mirror keyrings) that snaps into a 3D-printed hanging bauble
+// frame with a Christmas tree on the back - and pops out again for the fridge. Each one has its
+// own frame colour and photo, and can come on a printed Christmas card in a cello bag (card null =
+// no card). One on its own: £5.00, or £5.50 with a card. Two or more, any mix: £5.00 each, cards
+// included (2 for £10, 3 for £15, and so on). 1-10 per order.
+export const SNAP_IN_COLOURS = { red: 'Red', green: 'Green', bronze: 'Bronze' };
+export const SNAP_IN_CARDS = {
+  snowy: 'Snowy Santa', wreath: 'Pine Wreath', green_check: 'Green Gingham', red_check: 'Red Gingham',
+  holly: 'Holly Border', tree: 'Christmas Tree', green_stripes: 'Green Stripes', stripes: 'Happy Holidays Stripes',
+};
+export const SNAP_IN_PRICE = 5.00;
+export const SNAP_IN_CARD_ONE = 0.50; // the card, when there's only one magnet (free with two or more)
+export const SNAP_IN_MAX = 10;
+
+// One magnet -> validated { colour, card } (exactly those two keys, nothing else; card null = no
+// card), or null
+function snapInItem(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+  if (Object.keys(item).length !== 2 || !Object.hasOwn(item, 'colour') || !Object.hasOwn(item, 'card')) return null;
+  const { colour, card } = item;
+  if (typeof colour !== 'string' || !Object.hasOwn(SNAP_IN_COLOURS, colour)) return null;
+  if (card !== null && (typeof card !== 'string' || !Object.hasOwn(SNAP_IN_CARDS, card))) return null;
+  return { colour, card };
+}
+
+// Validated copy of exactly n magnets (n a whole number 1..SNAP_IN_MAX, repeats allowed,
+// whitelisted keys only) - or null if anything about it is off
+export function snapInItems(list, n) {
+  if (!Number.isInteger(n) || n < 1 || n > SNAP_IN_MAX) return null;
+  if (!Array.isArray(list) || list.length !== n) return null;
+  const items = [];
+  for (const item of list) {
+    const ok = snapInItem(item);
+    if (!ok) return null;
+    items.push(ok);
+  }
+  return items;
+}
+
+// Total in £ for the magnets (worked out in pence so it never picks up float errors), or null
+export function snapInTotal(list) {
+  const items = snapInItems(list, Array.isArray(list) ? list.length : 0);
+  if (!items) return null;
+  let pence = items.length * Math.round(SNAP_IN_PRICE * 100);
+  if (items.length === 1 && items[0].card) pence += Math.round(SNAP_IN_CARD_ONE * 100);
+  return pence / 100;
+}
+
+// One validated magnet -> "Red frame · Snowy Santa card" / "Red frame · no card", for the numbered
+// Telegram lines (S1, S2, ... like its photo, snap1-…); "" for an unknown entry
+export function snapInLine(item) {
+  const ok = snapInItem(item);
+  if (!ok) return "";
+  return `${SNAP_IN_COLOURS[ok.colour]} frame · ${ok.card ? `${SNAP_IN_CARDS[ok.card]} card` : 'no card'}`;
+}
+
+// [{red,snowy},{green,null},{green,null}] -> "Red frame · Snowy Santa card, 2× Green frame · no card"
+// (first-seen order; unknown entries skipped)
+export function snapInText(items) {
+  if (!Array.isArray(items)) return "";
+  const counts = new Map();
+  for (const item of items) {
+    const line = snapInLine(item);
+    if (line) counts.set(line, (counts.get(line) || 0) + 1);
+  }
+  return [...counts].map(([line, n]) => (n > 1 ? `${n}× ` : '') + line).join(', ');
+}
+
 export const MOTHERS_PACKAGES = {
   "Box 1": 13.45,
   "Box 2": 25.95,
@@ -375,6 +444,9 @@ export function shopPrice(order) {
   } else if (order.productType === 'colour_wipe') {
     // £10.00 a set, worked out from the stored designs (which must still match the pack size)
     price = colourWipeTotal(colourWipeItems(order.colourWipeDesigns, n));
+  } else if (order.productType === 'snap_in') {
+    // Worked out from the stored magnets, which must still match the pack size
+    price = snapInTotal(snapInItems(order.snapIns, n));
   } else {
     price = STANDARD_PACKS.includes(n) ? STANDARD_PRICES[n] : null;
   }
@@ -558,6 +630,11 @@ function buildProductLabel(order) {
     const designs = colourWipeText(order.colourWipeDesigns);
     return `🖍️ ${esc(String(order.packSize))} Christmas Colour &amp; Wipe Set${n === 1 ? '' : 's'}${designs ? ` — ${esc(designs)}` : ''}`;
   }
+  if (order.productType === 'snap_in') {
+    const n = Number(order.packSize);
+    const magnets = snapInText(order.snapIns);
+    return `🎄 ${esc(String(order.packSize))} Christmas Snap-In Magnet${n === 1 ? '' : 's'}${magnets ? ` — ${esc(magnets)}` : ''}`;
+  }
   if (order.generatedVoucher) return `🎁 Voucher Purchase (£${order.voucherValue})`;
   if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
     const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);
@@ -663,6 +740,7 @@ export async function sendAdminEmail(order, env) {
   else if (order.productType === 'bauble_card') title = `🎄 BAUBLE CARD ORDER`;
   else if (order.productType === 'magnet_card') title = `🎄 MAGNET CARD ORDER`;
   else if (order.productType === 'colour_wipe') title = `🖍️ COLOUR & WIPE ORDER`; // also the plain-text subject
+  else if (order.productType === 'snap_in') title = `🎄 SNAP-IN MAGNET ORDER`;
   else if (order.event === 'BINGO') title = `🎱 BINGO ORDER #${order.bingoNumber}`;
   else if (order.event === 'VALENTINES') title = `💘 VALENTINES ORDER`;
   else if (order.event === 'MOTHERS_DAY') title = `🌸 MOTHER'S DAY ORDER`;
@@ -736,6 +814,7 @@ export async function sendPaidTelegram(order, env) {
   else if (order.productType === 'bauble_card') header = `🎄 <b>BAUBLE CARD ORDER</b>`;
   else if (order.productType === 'magnet_card') header = `🎄 <b>MAGNET CARD ORDER</b>`;
   else if (order.productType === 'colour_wipe') header = `🖍️ <b>COLOUR &amp; WIPE ORDER</b>`;
+  else if (order.productType === 'snap_in') header = `🎄 <b>SNAP-IN MAGNET ORDER</b>`;
   else if (order.event === 'BINGO') header = `🎱 <b>BINGO ORDER #${order.bingoNumber}</b>`;
   else if (order.event === 'VALENTINES') header = `💘 <b>VALENTINES ORDER</b>`;
   else if (order.event === 'MOTHERS_DAY') header = `🌸 <b>MOTHER'S DAY ORDER</b>`;
@@ -773,6 +852,15 @@ export async function sendPaidTelegram(order, env) {
     // One line per design with how many sets of it to pack (nothing to print)
     const list = colourWipeGroups(order.colourWipeDesigns).map(esc);
     packLine = `Product: 🖍️ ${esc(String(order.packSize))}× Christmas Colour &amp; Wipe Set${list.length ? '\n' + list.join('\n') : ''}`;
+  }
+  if (order.productType === 'snap_in') {
+    // One line per magnet, numbered like its photo (snap1-…, "S1" on the print sheet)
+    const magnets = Array.isArray(order.snapIns) ? order.snapIns : [];
+    const list = magnets.map((m, i) => {
+      const text = snapInLine(m);
+      return text ? `S${i + 1}: ${esc(text)}` : null;
+    }).filter(Boolean);
+    packLine = `Product: 🎄 ${esc(String(order.packSize))}× Christmas Snap-In Magnet${list.length ? '\n' + list.join('\n') : ''}`;
   }
   if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
     const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);

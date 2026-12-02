@@ -10,6 +10,7 @@ import {
   BAUBLE_CARD_PACKS, BAUBLE_CARD_PRICES, baubleCardItems,
   MAGNET_CARD_PACKS, magnetCardItems, magnetCardTotal,
   colourWipeItems, colourWipeTotal,
+  snapInItems, snapInTotal,
   isStaffRequest, expireCheckoutSession,
   jsonResponse
 } from './_shared.js';
@@ -116,6 +117,8 @@ export async function onRequestPost({ request, env }) {
     if (productType === 'magnet_card' && (eventTag || isVoucher)) return jsonResponse({ error: "Invalid pack." }, 400);
     // ... and Christmas colour & wipe sets (same reason)
     if (productType === 'colour_wipe' && (eventTag || isVoucher)) return jsonResponse({ error: "Invalid pack." }, 400);
+    // ... and Christmas snap-in magnets (same reason)
+    if (productType === 'snap_in' && (eventTag || isVoucher || eventId || raffleNumber != null)) return jsonResponse({ error: "Invalid pack." }, 400);
     const packSize = isVoucher ? packSizeRaw : Number(packSizeRaw);
 
     let price = 0;
@@ -124,6 +127,7 @@ export async function onRequestPost({ request, env }) {
     let baubleCards = null; // validated copy, bauble card orders only
     let magnetCards = null; // validated copy, magnet card orders only
     let colourWipeDesigns = null; // validated copy, colour & wipe orders only
+    let snapIns = null; // validated copy, snap-in magnet orders only
 
     if (eventTag === 'MANUAL') {
       price = 0;
@@ -199,6 +203,12 @@ export async function onRequestPost({ request, env }) {
       colourWipeDesigns = colourWipeItems(body?.colourWipeDesigns, packSize);
       if (!colourWipeDesigns) return jsonResponse({ error: "Invalid colour & wipe designs." }, 400);
       price = colourWipeTotal(colourWipeDesigns);
+    } else if (productType === 'snap_in') {
+      // One { colour, card } per magnet (repeats allowed, card null = no card), whitelisted keys
+      // only, nothing else in an item; priced from the magnets
+      snapIns = snapInItems(body?.snapIns, packSize);
+      if (!snapIns) return jsonResponse({ error: "Invalid snap-in magnets." }, 400);
+      price = snapInTotal(snapIns);
     } else {
       if (!STANDARD_PACKS.includes(packSize)) return jsonResponse({ error: "Invalid standard pack." }, 400);
       price = STANDARD_PRICES[packSize];
@@ -226,6 +236,8 @@ export async function onRequestPost({ request, env }) {
       if (productType === 'magnet_card' || existingOrder.productType === 'magnet_card') return jsonResponse({ error: "Not allowed." }, 403);
       // ... and Christmas colour & wipe orders
       if (productType === 'colour_wipe' || existingOrder.productType === 'colour_wipe') return jsonResponse({ error: "Not allowed." }, 403);
+      // ... and Christmas snap-in magnet orders
+      if (productType === 'snap_in' || existingOrder.productType === 'snap_in') return jsonResponse({ error: "Not allowed." }, 403);
       // ... and a paid order is never changed here (only drafts / unpaid checkouts are).
       if (['paid', 'printing', 'shipped', 'completed', 'complete'].includes(existingOrder.status)) {
         return jsonResponse({ error: "This order has already been paid." }, 409);
@@ -301,6 +313,7 @@ export async function onRequestPost({ request, env }) {
       baubleCards: baubleCards || existingOrder.baubleCards || null,
       magnetCards: magnetCards || existingOrder.magnetCards || null,
       colourWipeDesigns: colourWipeDesigns || existingOrder.colourWipeDesigns || null,
+      snapIns: snapIns || existingOrder.snapIns || null,
       magnetOrientations: body?.magnetOrientations || existingOrder.magnetOrientations || null,
 
       status: finalStatus,
@@ -321,11 +334,11 @@ export async function onRequestPost({ request, env }) {
       completedAt: existingOrder.completedAt
     };
 
-    // Ornaments, Santa letters, bauble cards, magnet cards and colour & wipe sets are fixed products:
+    // Ornaments, Santa letters, bauble cards, magnet cards, colour & wipe sets and snap-in magnets are fixed products:
     // keep only their own fields, so stray frame / bundle / jigsaw fields in a hand-made request can't
     // relabel the order (e.g. a £4.99 letter showing up as a frame in Telegram or the admin).
     if (productType === 'ornament' || productType === 'santa_letter' || productType === 'bauble_card'
-        || productType === 'magnet_card' || productType === 'colour_wipe') {
+        || productType === 'magnet_card' || productType === 'colour_wipe' || productType === 'snap_in') {
       // (the same values a normal request stores: undefined ones are simply left out)
       Object.assign(order, {
         packType: 'standard', flexiColor: undefined, premadeSelections: undefined, mothersPackage: undefined,
@@ -337,6 +350,7 @@ export async function onRequestPost({ request, env }) {
         baubleCards: productType === 'bauble_card' ? baubleCards : null,
         magnetCards: productType === 'magnet_card' ? magnetCards : null,
         colourWipeDesigns: productType === 'colour_wipe' ? colourWipeDesigns : null,
+        snapIns: productType === 'snap_in' ? snapIns : null,
       });
     }
 
@@ -426,6 +440,7 @@ export async function onRequestGet({ request, env }) {
       baubleCards: o.baubleCards || undefined,
       magnetCards: o.magnetCards || undefined,
       colourWipeDesigns: o.colourWipeDesigns || undefined,
+      snapIns: o.snapIns || undefined,
       event: o.event,
       bingoNumber: o.bingoNumber,
       createdAt: o.createdAt,
