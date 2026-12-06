@@ -557,6 +557,37 @@ export function esc(str) {
     .replace(/>/g, "&gt;");
 }
 
+// ─── What customers send us ────────────────────────────────────────────────
+// Order fields end up on the admin page and in emails. Those escape everything they show; these
+// keep markup out of the stored order as well, so one missed spot can't run anything.
+
+const CONTROL_RE = /[\u0000-\u001f\u007f]/g;
+
+// Text, numbers and yes/no values only: no angle brackets, no line breaks, no very long text. null / undefined stay as they are.
+export function plainField(v, max = 200) {
+  if (typeof v === 'string') return v.replace(/[<>]/g, '').replace(CONTROL_RE, ' ').slice(0, max);
+  return v === null || v === undefined || typeof v === 'number' || typeof v === 'boolean' ? v : undefined;
+}
+
+// A list of the above (anything that isn't a list -> undefined)
+export function plainList(v, max = 100) {
+  if (v === null || v === undefined) return v;
+  return Array.isArray(v) ? v.slice(0, max).map(x => plainField(x)).filter(x => x !== undefined && x !== null) : undefined;
+}
+
+const UNSAFE_EMAIL_RE = /[<>"`\\\u0000-\u001f\u007f]/;
+export function isSafeEmail(email) {
+  return typeof email === 'string' && email.length <= 254 && !UNSAFE_EMAIL_RE.test(email);
+}
+export function isEmail(email) {
+  return isSafeEmail(email) && /\S+@\S+\.\S+/.test(email);
+}
+
+// Order ids are made by us or by the browser (both UUIDs)
+export function isOrderId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
+}
+
 export async function fetchWithRetry(url, options, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
@@ -598,11 +629,11 @@ export async function verifyStripeSignature(rawBody, sigHeader, secret) {
 
 function buildTotalText(order) {
   if (typeof order.price === "number") return "£" + order.price.toFixed(2);
-  return "£" + (order.price ?? "");
+  return "£" + esc(order.price ?? "");
 }
 
 function buildProductLabel(order) {
-  if (order.productType === 'large_magnet') return `🧲 ${order.packSize} Large Magnets (65×90mm)`;
+  if (order.productType === 'large_magnet') return `🧲 ${esc(order.packSize)} Large Magnets (65×90mm)`;
   if (order.productType === 'keyring') return '🔑 Double-Sided Keyring';
   if (order.productType === 'ornament') {
     const n = Number(order.packSize);
@@ -635,14 +666,15 @@ function buildProductLabel(order) {
     const magnets = snapInText(order.snapIns);
     return `🎄 ${esc(String(order.packSize))} Christmas Snap-In Magnet${n === 1 ? '' : 's'}${magnets ? ` — ${esc(magnets)}` : ''}`;
   }
-  if (order.generatedVoucher) return `🎁 Voucher Purchase (£${order.voucherValue})`;
+  if (order.generatedVoucher) return `🎁 Voucher Purchase (£${esc(order.voucherValue)})`;
   if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
-    const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);
-    const slots = order.frameSize ? ` (${order.frameSize} slots)` : '';
-    const txt = order.customText ? ` — “${order.customText}”` : '';
+    const name = String(order.frameStyle || '');
+    const style = esc(name.charAt(0).toUpperCase() + name.slice(1));
+    const slots = order.frameSize ? ` (${esc(order.frameSize)} slots)` : '';
+    const txt = order.customText ? ` — “${esc(order.customText)}”` : '';
     return `🖼️ ${style} Frame${slots}${txt}`;
   }
-  return `${order.packSize} items (${order.packType || 'standard'})`;
+  return `${esc(String(order.packSize))} items (${esc(order.packType || 'standard')})`;
 }
 
 export async function sendPaidEmail(order, env) {
@@ -658,7 +690,7 @@ export async function sendPaidEmail(order, env) {
       <h2>Thanks for your order!</h2>
       <p>We've received your payment and will start preparing your order shortly.</p>
       <p>
-        <strong>Order ID:</strong> ${order.orderId}<br/>
+        <strong>Order ID:</strong> ${esc(order.orderId)}<br/>
         <strong>Product:</strong> ${productLabel}<br/>
         <strong>Total:</strong> ${totalText}
       </p>
@@ -683,7 +715,7 @@ export async function sendBingoEmail(order, env) {
 
   const html = `
     <div style="font-family: system-ui, sans-serif; background-color: #0f172a; color: white; padding: 20px; border-radius: 10px;">
-      <h2 style="color: #eb2f96;">ORDER #${order.bingoNumber} RECEIVED!</h2>
+      <h2 style="color: #eb2f96;">ORDER #${esc(String(order.bingoNumber))} RECEIVED!</h2>
       <p>Thanks for ordering at Bonkers Bingo! 🎱</p>
       <p>We are printing your magnets right now. Keep an eye on the tracking page or listen for your number.</p>
       <p>
@@ -711,8 +743,8 @@ export async function sendVoucherEmail(email, code, value, env) {
       <h1 style="color:#333;">🎁 Here is your Gift Voucher!</h1>
       <p>Thank you for purchasing a Magnetic Memories voucher.</p>
       <div style="background:#f4f4f4; padding:24px; border-radius:12px; margin:24px 0; border:2px dashed #ccc;">
-        <h2 style="color:#59c9a5; font-size:32px; margin:0; letter-spacing:1px;">${code}</h2>
-        <p style="margin-top:8px; font-weight:bold; color:#555;">Value: £${value}</p>
+        <h2 style="color:#59c9a5; font-size:32px; margin:0; letter-spacing:1px;">${esc(code)}</h2>
+        <p style="margin-top:8px; font-weight:bold; color:#555;">Value: £${esc(String(value))}</p>
       </div>
       <p>To use this, simply enter the code at checkout on our website.</p>
       <p><a href="https://magnetic-memories.pages.dev">Visit Store</a></p>
@@ -753,12 +785,12 @@ export async function sendAdminEmail(order, env) {
 
   const html = `
     <div style="font-family: system-ui, sans-serif;">
-      <h2>${title}</h2>
+      <h2>${esc(title)}</h2>
       <p>
-        <strong>Order ID:</strong> ${order.orderId}<br/>
-        <strong>Status:</strong> ${order.status}<br/>
-        <strong>Customer:</strong> ${customerEmail}<br/>
-        <strong>Phone:</strong> ${customerPhone}<br/>
+        <strong>Order ID:</strong> ${esc(order.orderId)}<br/>
+        <strong>Status:</strong> ${esc(order.status)}<br/>
+        <strong>Customer:</strong> ${esc(customerEmail)}<br/>
+        <strong>Phone:</strong> ${esc(customerPhone)}<br/>
         <strong>Item:</strong> ${packLabel}<br/>
         <strong>Total:</strong> ${totalText}
       </p>
@@ -863,7 +895,8 @@ export async function sendPaidTelegram(order, env) {
     packLine = `Product: 🎄 ${esc(String(order.packSize))}× Christmas Snap-In Magnet${list.length ? '\n' + list.join('\n') : ''}`;
   }
   if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
-    const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);
+    const name = String(order.frameStyle || '');
+    const style = name.charAt(0).toUpperCase() + name.slice(1);
     packLine = `Product: 🖼️ ${esc(style)} Frame (${esc(String(order.frameSize || '?'))} slots)`;
   }
   if (order.packType === 'big_picture') packLine += ' (🧩 Jigsaw)';

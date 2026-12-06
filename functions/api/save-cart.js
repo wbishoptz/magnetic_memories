@@ -1,12 +1,15 @@
 // functions/api/save-cart.js
 // POST /api/save-cart
 
+import { plainField, isSafeEmail, isOrderId } from './_shared.js';
+
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
-    const { orderId, email, phone, packSize, packType, isRecovery } = body;
+    const { orderId, email, isRecovery } = body;
+    const phone = plainField(body.phone, 60), packSize = plainField(body.packSize), packType = plainField(body.packType);
 
-    if (!email || !orderId) return new Response("Missing info", { status: 400 });
+    if (!email || !orderId || !isSafeEmail(email) || !isOrderId(orderId)) return new Response("Missing info", { status: 400 });
 
     const kvKey = `order:${orderId}`;
     

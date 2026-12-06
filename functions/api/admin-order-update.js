@@ -193,8 +193,8 @@ function buildCustomerEmailHtml(order, status, messageDef) {
     <p>${messageDef.intro}</p>
     <p>${messageDef.body}</p>
     <hr />
-    <p><strong>Order ID:</strong> ${order.orderId}</p>
-    <p><strong>Current status:</strong> ${prettyStatus}</p>
+    <p><strong>Order ID:</strong> ${esc(order.orderId)}</p>
+    <p><strong>Current status:</strong> ${esc(prettyStatus)}</p>
     ${
       order.productType === 'keyring' 
       ? `<p><strong>Product:</strong> Double-Sided Keyring</p>` 
@@ -210,7 +210,7 @@ function buildCustomerEmailHtml(order, status, messageDef) {
       ? `<p><strong>Product:</strong> ${colourWipeLine}</p>`
       : order.productType === 'snap_in'
       ? `<p><strong>Product:</strong> ${snapInLine}</p>`
-      : (order.packSize ? `<p><strong>Pack:</strong> ${order.packSize} items</p>` : "")
+      : (order.packSize ? `<p><strong>Pack:</strong> ${esc(order.packSize)} items</p>` : "")
     }
     <p style="margin-top: 24px; font-size: 13px; color: #555;">
       If you have any questions, just reply to this email.

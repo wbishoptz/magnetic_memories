@@ -31,7 +31,7 @@ export async function onRequestPost({ request, env }) {
     const apiKey = env.RESEND_API_KEY;
     if (!apiKey) return new Response(JSON.stringify({ error: "Resend API Key missing" }), { status: 500 });
 
-    const recoveryLink = `https://magnetic-memories.pages.dev/?resumeOrder=${order.orderId}`;
+    const recoveryLink = `https://magnetic-memories.pages.dev/?resumeOrder=${encodeURIComponent(order.orderId)}`;
     
     const html = `
     <div style="font-family:sans-serif; color:#333; max-width:600px; margin:0 auto;">

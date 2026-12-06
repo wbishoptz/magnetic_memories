@@ -233,7 +233,8 @@ export async function onRequestPost({ request, env }) {
 
     // Delivery: what the saved order says (order.js stores it); the request's country is only
     // a fallback for an order saved without one - a tampered request can't drop the charge.
-    const shippingMethod = kvOrder?.shippingMethod || body?.country || "GI_COLLECT";
+    const shippingMethod = kvOrder?.shippingMethod
+      || (["GB", "GI_DELIVER", "GI_COLLECT"].includes(body?.country) ? body.country : "GI_COLLECT");
     const shipCost = isVoucherPurchase ? 0 : (shippingMethod === "GB" ? 5 : shippingMethod === "GI_DELIVER" ? 3 : 0);
 
     // --- Voucher discount ---

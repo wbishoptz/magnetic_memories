@@ -514,15 +514,18 @@
             if (v.balance <= 0) status = `<span class="status-pill completed">Used</span>`;
             else if (v.balance < v.value) status = `<span class="status-pill abandoned">Partial</span>`;
 
-            html += `<tr class="${isSelected}" onclick="selectVoucher('${v.code}')">
-                <td style="font-family:monospace; font-weight:bold; color:#66d19e;">${v.code}</td>
-                <td>£${v.balance.toFixed(2)} <span style="color:#555; font-size:0.9em;">/ £${v.value}</span></td>
+            html += `<tr class="${isSelected}" data-voucher="${escHtml(v.code)}">
+                <td style="font-family:monospace; font-weight:bold; color:#66d19e;">${escHtml(v.code)}</td>
+                <td>£${v.balance.toFixed(2)} <span style="color:#555; font-size:0.9em;">/ £${escHtml(v.value)}</span></td>
                 <td>${date}</td>
                 <td>${status}</td>
             </tr>`;
         }
         html += '</tbody></table></div>';
         listContainer.innerHTML = html;
+        listContainer.querySelectorAll('[data-voucher]').forEach(row => {
+          row.onclick = () => selectVoucher(row.getAttribute('data-voucher'));
+        });
       }
 
       window.selectVoucher = function(code) {
@@ -531,15 +534,17 @@
           renderVouchers(); 
           if (!v) return;
           
-          let html = `<div class="field-label">Voucher Code</div><div class="field-value" style="font-size:1.5em; font-family:monospace; color:#66d19e;">${v.code}</div>`;
+          let html = `<div class="field-label">Voucher Code</div><div class="field-value" style="font-size:1.5em; font-family:monospace; color:#66d19e;">${escHtml(v.code)}</div>`;
           html += `<div class="field-label">Balance Available</div><div class="field-value" style="font-size:1.2em;">£${v.balance.toFixed(2)}</div>`;
           html += `<div class="field-label">Original Value</div><div class="field-value">£${v.value.toFixed(2)}</div>`;
-          html += `<div class="field-label">Purchased By</div><div class="field-value">${v.purchasedBy || "Unknown"}</div>`;
+          html += `<div class="field-label">Purchased By</div><div class="field-value">${escHtml(v.purchasedBy || "Unknown")}</div>`;
           if (v.orderId) {
-             html += `<div class="field-label">Original Order</div><div class="field-value"><a href="#" onclick="switchMode('orders'); setTimeout(() => loadOrderDetails('${v.orderId}'), 500); return false;">${v.orderId}</a></div>`;
+             html += `<div class="field-label">Original Order</div><div class="field-value"><a href="#" id="voucher-order-link">${escHtml(v.orderId)}</a></div>`;
           }
           html += `<div class="field-label">Created</div><div class="field-value">${new Date(v.createdAt).toLocaleString()}</div>`;
           detailsContainer.innerHTML = html;
+          const orderLink = document.getElementById('voucher-order-link');
+          if (orderLink) orderLink.onclick = () => { switchMode('orders'); setTimeout(() => loadOrderDetails(v.orderId), 500); return false; };
       }
 
       // ─── EVENTS TAB ────────────────────────────────────────────────
@@ -559,13 +564,24 @@
           const evData = await evRes.json();
           events = evData.events || [];
           if (typeof evData.dbConnected === 'boolean') guestDbConnected = evData.dbConnected;
-          orders = (await ordRes.json()).orders || [];
+          orders = tidyOrders((await ordRes.json()).orders);
           noteOrdersFetched(ordRes);
           renderEventManager();
         } catch (e) {
           listContainer.innerHTML = '<div class="empty-state">Error loading events.</div>';
         }
       }
+
+      // Odd records (a text field that holds an object) must not stop the list or an order opening
+      const ORDER_TEXT_FIELDS = ['orderId', 'email', 'phone', 'status', 'createdAt', 'updatedAt', 'completedAt', 'packSize', 'packType', 'productType', 'event', 'eventId', 'raffleNumber', 'bingoNumber', 'frameStyle', 'frameSize', 'frameColor', 'bandColor', 'flexiColor', 'customText', 'borderColor', 'bodyColor', 'textColor', 'mothersPackage', 'shippingMethod', 'socialPermission', 'price', 'usedVoucher', 'source', 'stripeSessionId'];
+      function tidyOrder(o) {
+        if (!o || typeof o !== 'object') return o;
+        const text = v => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
+        for (const f of ORDER_TEXT_FIELDS) if (f in o) o[f] = text(o[f]);
+        for (const f of ['premadeSelections', 'bandColors', 'bundleItems', 'magnetOrientations', 'ornamentDesigns']) if (Array.isArray(o[f])) o[f] = o[f].map(text);
+        return o;
+      }
+      function tidyOrders(list) { return Array.isArray(list) ? list.filter(o => o && typeof o === 'object').map(tidyOrder) : []; }
 
       // HTML-escape text before it goes into innerHTML (event names, tokens, links)
       function escHtml(s) {
@@ -729,7 +745,7 @@
             const owed = unfinished.refund.length; // paid but no number: waiting for an admin decision
             html += `<tr class="${sel}" data-event-id="${escHtml(e.id)}">
               <td style="font-weight:700;">${escHtml(e.name)}</td>
-              <td style="font-family:monospace;">${e.rangeStart}–${e.rangeEnd}</td>
+              <td style="font-family:monospace;">${escHtml(e.rangeStart)}–${escHtml(e.rangeEnd)}</td>
               <td>${eventOrderCount(e.id)}${pending ? ` <span style="color:#9ca3af; font-size:11px;">(+${pending} uploading)</span>` : ''}${adding ? ` <span style="color:#9ca3af; font-size:11px;" title="Guests adding extra magnets to a ticket they already have">(➕${adding} adding magnets)</span>` : ''}${owed ? ` <span style="color:#f87171; font-size:11px; font-weight:700;" title="Guests who paid but have no number - open the event">💸 ${owed} refund</span>` : ''}</td>
               <td>${statusPill}</td>
             </tr>`;
@@ -1579,7 +1595,7 @@
         if (!r) { btns.forEach(b => { b.disabled = false; }); return; }
         try {
           const res = await fetch('/api/admin-orders', { headers: { Authorization: `Bearer ${adminKey}` } });
-          if (res.ok) { orders = (await res.json()).orders || orders; noteOrdersFetched(res); }
+          if (res.ok) { const d = await res.json(); if (d.orders) orders = tidyOrders(d.orders); noteOrdersFetched(res); }
         } catch {}
         await loadOrderDetails(order.orderId, r);
       }
@@ -1997,7 +2013,7 @@
           const r = await fetch('/api/admin-orders', { headers: { Authorization: `Bearer ${adminKey}` } });
           if (!r.ok) { scheduleSheetRecheck(ev, 30000, true); return; }
           const data = await r.json();
-          orders = data.orders || orders;
+          if (data.orders) orders = tidyOrders(data.orders);
           noteOrdersFetched(r);
           if (currentMode !== 'events' || selectedEventId !== ev.id) return;
           renderEventManager();
@@ -2033,7 +2049,8 @@
         try {
           const r = await fetch('/api/admin-orders', { headers: { Authorization: `Bearer ${adminKey}` } });
           if (!r.ok) return;
-          orders = (await r.json()).orders || orders;
+          const d = await r.json();
+          if (d.orders) orders = tidyOrders(d.orders);
           noteOrdersFetched(r);
           // The admin may have switched tab/event while this was loading
           if (currentMode !== 'events' || selectedEventId !== ev.id) return;
@@ -2049,7 +2066,7 @@
       async function refreshEventData(ev) {
         try {
           const r = await fetch('/api/admin-orders', { headers: { Authorization: `Bearer ${adminKey}` } });
-          if (r.ok) { orders = (await r.json()).orders || orders; noteOrdersFetched(r); }
+          if (r.ok) { const d = await r.json(); if (d.orders) orders = tidyOrders(d.orders); noteOrdersFetched(r); }
         } catch {}
         selectAdminEvent(ev.id);
       }
@@ -2089,7 +2106,7 @@
           const evOrders = sheetEligibleOrders(ev.id);
           const photos = [];
           for (const o of evOrders) {
-            const res = await fetch(`/api/admin-order-images?orderId=${o.orderId}`, { headers: { Authorization: `Bearer ${adminKey}` } });
+            const res = await fetch(`/api/admin-order-images?orderId=${encodeURIComponent(o.orderId)}`, { headers: { Authorization: `Bearer ${adminKey}` } });
             const data = await res.json();
             // A failed listing must not silently drop a ticket (that would shift every later sheet)
             if (!res.ok || !Array.isArray(data.images)) throw new Error(data.error || `HTTP ${res.status}`);
@@ -2190,7 +2207,7 @@
           const items = [], failed = [];
           for (let i = 0; i < slice.length; i++) {
             btn.textContent = `${i + 1}/${slice.length}`;
-            const src = `/api/admin-order-image?orderId=${slice[i].orderId}&objectKey=${encodeURIComponent(slice[i].key)}&key=${encodeURIComponent(adminKey)}`;
+            const src = `/api/admin-order-image?orderId=${encodeURIComponent(slice[i].orderId)}&objectKey=${encodeURIComponent(slice[i].key)}&key=${encodeURIComponent(adminKey)}`;
             const who = printWho({ raffleNumber: slice[i].ticket, orderId: slice[i].orderId });
             let data;
             try { data = await loadSquareTile(src); }
@@ -2738,7 +2755,7 @@
           const who = printWho(o);
           let data;
           try {
-            const res = await fetch(`/api/admin-order-images?orderId=${o.orderId}`, { headers: { Authorization: `Bearer ${adminKey}` } });
+            const res = await fetch(`/api/admin-order-images?orderId=${encodeURIComponent(o.orderId)}`, { headers: { Authorization: `Bearer ${adminKey}` } });
             data = await res.json();
             if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           } catch {
@@ -2763,7 +2780,7 @@
               label: kind === 'keyring' ? keyringLabel(img.key, idx) : isSnap ? `${img.missing ? `S${img.missing} NO PHOTO` : snapInLabel(img.key)} · ${snapOrderCode(o)}` : (kind === 'badge' ? badgeLabel(img.key)
                    : (o.productType === 'ornament' ? ornamentLabel(img.key)
                    : (o.productType === 'bauble_card' ? baubleCardLabel(img.key) : null))),
-              src: img.missing ? 'data:,' : `/api/admin-order-image?orderId=${o.orderId}&objectKey=${encodeURIComponent(img.key)}&key=${encodeURIComponent(adminKey)}`
+              src: img.missing ? 'data:,' : `/api/admin-order-image?orderId=${encodeURIComponent(o.orderId)}&objectKey=${encodeURIComponent(img.key)}&key=${encodeURIComponent(adminKey)}`
             });
           });
         }
@@ -2899,7 +2916,13 @@
             o.productType === 'colour_wipe' ? colourWipeCsv(o) : "",
             o.productType === 'snap_in' ? snapInsCsv(o) : ""
         ]);
-        const csv = rows.map(r => r.map(v => String(v).replace(/"/g, '""').includes(",") ? `"${String(v).replace(/"/g, '""')}"` : String(v)).join(",")).join("\n");
+        // Text that a spreadsheet would run as a formula gets a ' in front (phone numbers like +350… are left alone)
+        const csvCell = v => {
+          let s = String(v);
+          if (/^[=@+\-\t]/.test(s) && !/^[+-]?[\d\s().-]+$/.test(s)) s = "'" + s;
+          return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const csv = rows.map(r => r.map(csvCell).join(",")).join("\n");
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "magnetic-memories-orders.csv";
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
       });
@@ -2935,7 +2958,7 @@
           const res = await fetch(`/api/admin-orders`, { headers: { Authorization: `Bearer ${adminKey}` } });
           if (res.status === 401) { headerSubtitle.textContent = "Invalid admin key."; listContainer.innerHTML = '<div class="empty-state">Invalid key.</div>'; return; }
           const data = await res.json();
-          orders = data.orders || []; noteOrdersFetched(res); applyFilters();
+          orders = tidyOrders(data.orders); noteOrdersFetched(res); applyFilters();
         } catch (err) { listContainer.innerHTML = '<div class="empty-state">Error loading orders.</div>'; }
       }
 
@@ -3054,7 +3077,7 @@
 
           const basketCount = o.stripeSessionId ? (sessionCounts[o.stripeSessionId] || 1) : 1;
 
-          let statusDisplay = `<span class="status-pill ${o.status}">${o.status}</span>`;
+          let statusDisplay = `<span class="status-pill ${escHtml(o.status)}">${escHtml(o.status)}</span>`;
           if (currentMode === 'drafts') {
               if (o.recoverySent || o.status === 'abandoned') {
                   statusDisplay = `<span class="status-pill abandoned">Abandoned</span> <span class="email-sent-badge">✉️ Sent</span>`;
@@ -3062,12 +3085,12 @@
                   statusDisplay = `<span class="status-pill draft">Active Draft</span>`;
               }
           } else {
-              statusDisplay = `<span class="status-pill ${(o.status||'').replace(/\s+/g, '_')}">${o.status}</span>`;
+              statusDisplay = `<span class="status-pill ${escHtml(String(o.status || '').replace(/\s+/g, '_'))}">${escHtml(o.status)}</span>`;
           }
 
           // EVENT BADGES
           if (o.event === 'BINGO') {
-              let numDisplay = o.bingoNumber ? `#${o.bingoNumber}` : '';
+              let numDisplay = o.bingoNumber ? `#${escHtml(o.bingoNumber)}` : '';
               statusDisplay += ` <span class="tag" style="background:#f59e0b; color:black; font-weight:800; font-size:11px; border:none; box-shadow:0 2px 5px rgba(245, 158, 11, 0.4);">🎱 ${numDisplay}</span>`;
           } else if (o.event === 'VALENTINES') {
               statusDisplay += ` <span class="tag" style="background:#be123c; color:white; border:none; font-weight:700; font-size:10px;">💘 VALENTINES</span>`;
@@ -3083,11 +3106,12 @@
           }
 
           // SMART PACK DISPLAY
-          let packDisplay = o.packSize || "?";
+          let packDisplay = escHtml(o.packSize || "?"); // shown as HTML: everything from the order is escaped
           let style = "";
           
           if (o.productType === 'frame' || o.productType === 'frames' || o.frameStyle) {
-              const frameName = (o.frameStyle || '').charAt(0).toUpperCase() + (o.frameStyle || '').slice(1);
+              const fStyle = String(o.frameStyle || '');
+              const frameName = escHtml(fStyle.charAt(0).toUpperCase() + fStyle.slice(1));
               packDisplay = `🖼️ ${frameName} Frame`;
               style = 'style="color: #ea580c; font-weight:600;"';
           } else if (o.productType === 'keyring') {
@@ -3118,13 +3142,13 @@
               packDisplay = `🎄 Snap-In Magnet${snQty > 1 ? ` ×${snQty}` : ''}`;
               style = 'style="color: #34d399; font-weight:700;"';
           } else if (o.productType === 'large_magnet') {
-              packDisplay = `🧲 ${o.packSize} Large Magnets (65×90)`;
+              packDisplay = `🧲 ${escHtml(o.packSize)} Large Magnets (65×90)`;
               style = 'style="color: #38bdf8; font-weight:600;"';
           } else if (o.productType === 'bundle') {
               packDisplay = `🎁 Bundle (2 for £7.95)`;
               style = 'style="color: #10b981; font-weight:600;"';
           } else if (o.event === 'MOTHERS_DAY' && o.mothersPackage) {
-              packDisplay = `🌸 ${o.mothersPackage}`;
+              packDisplay = `🌸 ${escHtml(o.mothersPackage)}`;
               style = 'style="color: #be185d; font-weight:600;"';
           } else if (String(packDisplay).startsWith('voucher_')) {
               const val = packDisplay.split('_')[1];
@@ -3141,8 +3165,8 @@
             : o.productType === 'santa_letter' ? '<td title="Santa letters have nothing to print"></td>' // 🎅 no photos to combine
             : o.productType === 'colour_wipe' ? '<td title="Colour &amp; wipe sets have nothing to print"></td>' // 🖍️ no photos to combine
             : o.productType === 'magnet_card' ? '<td title="Magnet cards (2.5×3.5″) print from their own order"></td>' // 🎄 not on the 50×50 sheets
-            : `<td><input type="checkbox" class="row-select" data-id="${o.orderId}" ${selectedForPrint.has(o.orderId) ? 'checked' : ''} onclick="event.stopPropagation()" style="width:16px; height:16px; cursor:pointer;"></td>`;
-          html += `<tr data-order-id="${o.orderId}" class="${isSelected}">${selectCell}<td>${created}</td><td>${statusDisplay}</td><td>${o.email || "–"}</td><td ${style}>${packDisplay}</td><td>${priceDisplay}</td></tr>`;
+            : `<td><input type="checkbox" class="row-select" data-id="${escHtml(o.orderId)}" ${selectedForPrint.has(o.orderId) ? 'checked' : ''} onclick="event.stopPropagation()" style="width:16px; height:16px; cursor:pointer;"></td>`;
+          html += `<tr data-order-id="${escHtml(o.orderId)}" class="${isSelected}">${selectCell}<td>${created}</td><td>${statusDisplay}</td><td>${escHtml(o.email || "–")}</td><td ${style}>${packDisplay}</td><td>${priceDisplay}</td></tr>`;
         }
         html += "</tbody></table></div>";
         listContainer.innerHTML = html;
@@ -3180,7 +3204,7 @@
           const res = await fetch(`/api/admin-orders?orderId=${encodeURIComponent(orderId)}`, { headers: { Authorization: `Bearer ${adminKey}` } });
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
-          const order = data.order;
+          const order = tidyOrder(data.order);
           if (!order) { detailsContainer.innerHTML = '<div class="empty-state">Not found.</div>'; return; }
           applyGuestResolution(order); // a refund decision made here that the (KV) copy doesn't show yet
 
@@ -3193,7 +3217,7 @@
               const sub = isAddonOrder(order) ? '➕ Add-on · extra magnets for this ticket' : 'Raffle Ticket';
               topBanner = `<div style="background:linear-gradient(135deg, #059669, #10b981); color:white; padding:16px; border-radius:12px; margin-bottom:20px; font-weight:bold; text-align:center; box-shadow:0 8px 20px rgba(16,185,129,0.4);">🎪 ${escHtml(evName)}<div style="font-size:3em; line-height:1; margin-top:4px;">#${escHtml(bigNum)}</div><span style="font-size:0.9em; font-weight:normal; opacity:0.9; display:block; margin-top:4px;">${sub}</span></div>`;
           } else if (order.event === 'BINGO') {
-              let numBig = order.bingoNumber ? `<div style="font-size:3em; line-height:1; margin-top:4px;">#${order.bingoNumber}</div>` : '';
+              let numBig = order.bingoNumber ? `<div style="font-size:3em; line-height:1; margin-top:4px;">#${escHtml(order.bingoNumber)}</div>` : '';
               topBanner = `<div style="background:linear-gradient(135deg, #1a9a8a, #8b5cf6); color:white; padding:16px; border-radius:12px; margin-bottom:20px; font-weight:bold; text-align:center; box-shadow:0 8px 20px rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.2);">🎱 BONKERS BINGO ORDER${numBig}<span style="font-size:0.9em; font-weight:normal; opacity:0.9; display:block; margin-top:4px;">Collect at Event</span></div>`;
           } else if (order.event === 'VALENTINES') {
               topBanner = `<div style="background:linear-gradient(135deg, #e11d48, #be123c); color:white; padding:16px; border-radius:12px; margin-bottom:20px; font-weight:bold; text-align:center; box-shadow:0 8px 20px rgba(225, 29, 72, 0.4);">💘 VALENTINE'S ORDER 💘</div>`;
@@ -3209,7 +3233,7 @@
 
           let html = topBanner;
           if (flash && flash.text) html += `<div class="ev-note ${escHtml(flash.kind || 'info')}" style="margin:0 0 14px; font-size:13px;">${escHtml(flash.text)}</div>`;
-          html += `<div class="field-label">Order ID</div><div class="field-value">${order.orderId}</div>`;
+          html += `<div class="field-label">Order ID</div><div class="field-value">${escHtml(order.orderId)}</div>`;
           const addon = !!order.eventId && isAddonOrder(order);
           const complete = isCompleteEventOrder(order);
           let rootAddons = [], doneAddons = [];  // a ticket's ➕ add-ons (from the order list)
@@ -3282,7 +3306,7 @@
                   html += `<button class="btn-action" id="manual-recovery-btn">Send Recovery Email ✉️</button>`;
               }
           } else {
-             html += `<div class="field-value"><span class="status-pill ${order.status}">${order.status}</span></div>`;
+             html += `<div class="field-value"><span class="status-pill ${escHtml(order.status)}">${escHtml(order.status)}</span></div>`;
              html += `<div class="field-value"><div class="input-inline"><select id="status-select"><option value="paid">paid</option><option value="printing">printing</option><option value="shipped">shipped</option><option value="completed">completed</option></select><button id="status-update-btn">Update</button></div></div>`;
           }
 
@@ -3317,51 +3341,52 @@
 
           html += `<div class="field-label" style="color:#fcd34d;">Social Media Permission</div><div class="field-value" style="font-size:1.1em; margin-bottom:12px;">${socials}</div>`;
 
-          html += `<div class="field-label">Customer</div><div class="field-value">${order.email} <br> ${order.phone || "No phone"}</div>`;
+          html += `<div class="field-label">Customer</div><div class="field-value">${escHtml(order.email)} <br> ${escHtml(order.phone || "No phone")}</div>`;
           
           if (order.customer?.address) {
              const a = order.customer.address;
-             const addr = [order.customer.name, a.line1, a.line2, a.city, a.postal_code, a.country].filter(Boolean).join("<br>");
+             const addr = [order.customer.name, a.line1, a.line2, a.city, a.postal_code, a.country].filter(Boolean).map(escHtml).join("<br>");
              html += `<div class="field-label">Address</div><div class="field-value" style="background:#111827;padding:10px;border-radius:8px;">${addr}</div>`;
           }
 
-          if (order.generatedVoucher) html += `<div class="field-label">🎁 Voucher Generated</div><div class="field-value" style="font-size:1.2em; color:#66d19e;">${order.generatedVoucher}</div>`;
-          if (order.usedVoucher) html += `<div class="field-label">🏷️ Discount Used</div><div class="field-value" style="color:#f0c36a;">Code: ${order.usedVoucher}</div>`;
+          if (order.generatedVoucher) html += `<div class="field-label">🎁 Voucher Generated</div><div class="field-value" style="font-size:1.2em; color:#66d19e;">${escHtml(order.generatedVoucher)}</div>`;
+          if (order.usedVoucher) html += `<div class="field-label">🏷️ Discount Used</div><div class="field-value" style="color:#f0c36a;">Code: ${escHtml(order.usedVoucher)}</div>`;
 
           // --- CONDITIONAL SMART DISPLAY ---
           if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
-              const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);
-              const type = order.includeMagnets ? `With ${order.frameSize} Magnets` : "Frame Only";
+              const fStyle = String(order.frameStyle || '');
+              const style = escHtml(fStyle.charAt(0).toUpperCase() + fStyle.slice(1));
+              const type = order.includeMagnets ? `With ${escHtml(order.frameSize)} Magnets` : "Frame Only";
               html += `<div class="field-label" style="color:#ea580c;">Frame Configuration</div>
-                       <div class="field-value" style="font-size:1.1em; font-weight:bold;">${style} Frame (${order.frameSize || '?'} slots)</div>`;
+                       <div class="field-value" style="font-size:1.1em; font-weight:bold;">${style} Frame (${escHtml(order.frameSize || '?')} slots)</div>`;
               if (order.frameStyle === 'message') {
-                  const escTxt = String(order.customText || '').replace(/</g, '&lt;');
+                  const escTxt = escHtml(order.customText || '');
                   html += `<div class="field-label" style="color:#f0c36a;">✏️ Custom Message (print exactly as shown)</div>
                            <div class="field-value" style="font-size:1.5em; font-weight:bold; font-family:serif; font-style:italic; background:#111827; padding:12px; border-radius:8px; text-align:center;">“${escTxt}”</div>
-                           <div class="field-value">Border: <span style="font-weight:bold;">${order.borderColor || '?'}</span> · Body: <span style="font-weight:bold;">${order.bodyColor || '?'}</span> · Text: <span style="font-weight:bold;">${order.textColor || '?'}</span></div>`;
+                           <div class="field-value">Border: <span style="font-weight:bold;">${escHtml(order.borderColor || '?')}</span> · Body: <span style="font-weight:bold;">${escHtml(order.bodyColor || '?')}</span> · Text: <span style="font-weight:bold;">${escHtml(order.textColor || '?')}</span></div>`;
               } else {
-                  html += `<div class="field-value">Color: <span style="font-weight:bold;">${order.frameColor || 'Unknown'}</span></div>`;
+                  html += `<div class="field-value">Color: <span style="font-weight:bold;">${escHtml(order.frameColor || 'Unknown')}</span></div>`;
               }
               html += `<div class="field-value">Type: ${type}</div>`;
           } else if (order.productType === 'keyring') {
               const krQty = Number(order.packSize) === 2 ? 2 : 1;
-              const cols = (order.bandColors && order.bandColors.length) ? order.bandColors
-                         : (order.bandColor ? [order.bandColor] : []);
+              const cols = (Array.isArray(order.bandColors) && order.bandColors.length) ? order.bandColors.map(String)
+                         : (order.bandColor ? [String(order.bandColor)] : []);
               const colsTxt = cols.length
-                ? cols.map(c => c.charAt(0).toUpperCase() + c.slice(1)).join(', ')
+                ? escHtml(cols.map(c => c.charAt(0).toUpperCase() + c.slice(1)).join(', '))
                 : 'Not specified';
               html += `<div class="field-label" style="color:#fbbf24;">Product</div>
                        <div class="field-value" style="font-size:1.2em; font-weight:bold;">🔑 Double-Sided Keyring ×${krQty}</div>
                        <div class="field-value">Strap colour${cols.length > 1 ? 's' : ''}: <span style="font-weight:bold;">${colsTxt}</span></div>`;
           } else if (order.productType === 'large_magnet') {
-              const ors = order.magnetOrientations || [];
+              const ors = Array.isArray(order.magnetOrientations) ? order.magnetOrientations : [];
               const nP = ors.filter(o => o === 'portrait').length, nL = ors.filter(o => o === 'landscape').length;
               html += `<div class="field-label" style="color:#38bdf8;">Large Magnets — 65×90mm</div>
-                       <div class="field-value" style="font-size:1.2em; font-weight:bold;">🧲 ${order.packSize} magnets</div>
+                       <div class="field-value" style="font-size:1.2em; font-weight:bold;">🧲 ${escHtml(order.packSize)} magnets</div>
                        <div class="field-value">${nP} portrait · ${nL} landscape ${ors.length ? '' : '(see filenames)'}</div>`;
           } else if (order.productType === 'bundle') {
               const names = { bottle_opener: '🍺 Bottle Opener', mirror_keyring: '🪞 Mirror Keyring' };
-              const items = (order.bundleItems || []).map((t, i) => `<div class="field-value">Item ${i + 1}: <span style="font-weight:bold;">${names[t] || t}</span></div>`).join('');
+              const items = (Array.isArray(order.bundleItems) ? order.bundleItems : []).map((t, i) => `<div class="field-value">Item ${i + 1}: <span style="font-weight:bold;">${Object.hasOwn(names, t) ? names[t] : escHtml(t)}</span></div>`).join('');
               html += `<div class="field-label" style="color:#10b981;">Bundle — Any 2 for £7.95</div>
                        <div class="field-value" style="font-size:1.1em; font-weight:bold;">🎁 2-piece bundle (58mm)</div>${items}`;
           } else if (order.productType === 'ornament') {
@@ -3517,25 +3542,25 @@
               html += `<div class="field-value" style="background:#111827; padding:8px 10px; border-radius:8px; font-weight:600; word-break:normal;">📦 Pack: ${packParts.join(' · ')}</div>`;
           } else if (order.event === 'MOTHERS_DAY') {
               html += `<div class="field-label" style="color:#be185d;">Mother's Day Package</div>
-                       <div class="field-value" style="font-size:1.2em; font-weight:bold;">${order.mothersPackage || "Standard Box"}</div>
-                       <div class="field-value">${order.packSize} total magnets</div>`;
+                       <div class="field-value" style="font-size:1.2em; font-weight:bold;">${escHtml(order.mothersPackage || "Standard Box")}</div>
+                       <div class="field-value">${escHtml(order.packSize)} total magnets</div>`;
           } else {
-              html += `<div class="field-label">Pack</div><div class="field-value">${isVoucher ? "" : order.packSize + " magnets — "}${packLabel}</div>`;
+              html += `<div class="field-label">Pack</div><div class="field-value">${isVoucher ? "" : escHtml(order.packSize) + " magnets — "}${packLabel}</div>`;
           }
           
           if (order.productType === 'flexi') {
-              html += `<div class="field-label" style="color:#f97316;">🧡 Flexi Heart Color</div><div class="field-value" style="font-size:1.2em; font-weight:bold;">${order.flexiColor || "Unknown"}</div>`;
+              html += `<div class="field-label" style="color:#f97316;">🧡 Flexi Heart Color</div><div class="field-value" style="font-size:1.2em; font-weight:bold;">${escHtml(order.flexiColor || "Unknown")}</div>`;
           }
 
           // --- PRE-MADE SELECTIONS ---
-          if (order.premadeSelections && order.premadeSelections.length > 0) {
+          if (Array.isArray(order.premadeSelections) && order.premadeSelections.length > 0) {
               html += `<div class="field-label" style="color:#be185d;">🌸 Design Choices</div><div class="field-value" style="display:flex; flex-wrap:wrap; gap:8px;">`;
-              order.premadeSelections.forEach(name => {
-                  const num = name.match(/\d+/);
+              order.premadeSelections.map(String).forEach(name => {
+                  const num = String(name).match(/\d+/);
                   const imgUrl = num ? `./premade-${num[0]}.jpg` : null;
                   html += `<div style="text-align:center; border: 1px solid #be185d; padding: 4px; border-radius: 8px; background: rgba(190, 24, 93, 0.05);">
                     ${imgUrl ? `<img src="${imgUrl}" style="width:60px; height:60px; object-fit:cover; border-radius:6px; display:block; margin-bottom:4px;">` : ''}
-                    <span style="font-size:10px; color:#f9fafb; font-weight:bold;">${name}</span>
+                    <span style="font-size:10px; color:#f9fafb; font-weight:bold;">${escHtml(name)}</span>
                   </div>`;
               });
               html += `</div>`;
@@ -3594,8 +3619,8 @@
                       : m.productType === 'santa_letter' ? `🎅 Santa Letter ×${santaLetterQty(m)}`
                       : m.productType === 'colour_wipe' ? `🖍️ Colour &amp; Wipe ×${colourWipeQty(m)}`
                       : m.productType === 'snap_in' ? `🎄 Snap-In Magnet ×${snapInQty(m)}`
-                      : (m.frameStyle ? `🖼️ ${m.frameStyle.charAt(0).toUpperCase() + m.frameStyle.slice(1)} Frame` : `🧲 ${m.packSize} magnets`);
-              return `<a href="#" onclick="loadOrderDetails('${m.orderId}');return false;" style="color:#5eead4; text-decoration:underline;">${lbl} (£${Number(m.price || 0).toFixed(2)})</a>`;
+                      : (m.frameStyle ? `🖼️ ${escHtml(String(m.frameStyle).charAt(0).toUpperCase() + String(m.frameStyle).slice(1))} Frame` : `🧲 ${escHtml(m.packSize)} magnets`);
+              return `<a href="#" data-open-order="${escHtml(m.orderId)}" style="color:#5eead4; text-decoration:underline;">${lbl} (£${Number(m.price || 0).toFixed(2)})</a>`;
             }).join(' · ');
             html += `<div style="background:rgba(15,118,110,0.18); border:1px solid #0f766e; border-radius:10px; padding:11px 13px; margin:12px 0; font-size:13px; color:#a7f3d0;">
               🛒 <strong>Part of a ${basketMates.length}-item purchase</strong> (paid together). Other item(s): ${others}
@@ -3667,11 +3692,11 @@
       }
 
       async function loadOrderImages(id) {
-        const res = await fetch(`/api/admin-order-images?orderId=${id}`, { headers: { Authorization: `Bearer ${adminKey}` } });
+        const res = await fetch(`/api/admin-order-images?orderId=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${adminKey}` } });
         const data = await res.json();
         let h = '<div class="images-grid">';
         (data.images||[]).forEach(img => {
-            const src = `/api/admin-order-image?orderId=${id}&objectKey=${encodeURIComponent(img.key)}&key=${adminKey}`;
+            const src = escHtml(`/api/admin-order-image?orderId=${encodeURIComponent(id)}&objectKey=${encodeURIComponent(img.key)}&key=${encodeURIComponent(adminKey)}`);
             // 🎄 ornament photo: which ornament + design it goes in (O1 SANTA)
             const ornCap = ORNAMENT_KEY_RE.test(String(img.key)) ? `<div style="margin-top:3px; font-size:10px; font-weight:700; color:#fca5a5;">${escHtml(ornamentLabel(img.key))}</div>` : '';
             // 🎄 bauble card photo: which bauble + colour + card it goes with (B1 SILVER · WREATH)
@@ -3680,7 +3705,7 @@
             const mcCap = MAGNET_CARD_KEY_RE.test(String(img.key)) ? `<div style="margin-top:3px; font-size:10px; font-weight:700; color:#fda4af;">${escHtml(magnetCardLabel(img.key))}</div>` : '';
             // 🎄 snap-in magnet photo: which magnet + frame colour + card it goes with (S1 RED · NO CARD)
             const snCap = SNAP_KEY_RE.test(String(img.key)) ? `<div style="margin-top:3px; font-size:10px; font-weight:700; color:#6ee7b7;">${escHtml(snapInLabel(img.key))}</div>` : '';
-            h += `<div class="image-thumb"><img src="${src}">${ornCap}${bcCap}${mcCap}${snCap}<a href="${src}&download=1">Download</a></div>`;
+            h += `<div class="image-thumb"><img src="${src}">${ornCap}${bcCap}${mcCap}${snCap}<a href="${src}&amp;download=1">Download</a></div>`;
         });
         document.getElementById("imgs").innerHTML = h + '</div>';
         lastImagesForOrder[id] = data.images;
@@ -3702,7 +3727,7 @@
         // Add Premade Selections
         if(order.premadeSelections) {
             for(const name of order.premadeSelections) {
-                const num = name.match(/\d+/);
+                const num = String(name).match(/\d+/);
                 if(num) {
                     const res = await fetch(`./premade-${num[0]}.jpg`);
                     if(res.ok) zip.file(`Design-${num[0]}.jpg`, await res.blob());

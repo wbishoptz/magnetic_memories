@@ -12,6 +12,7 @@ import {
   colourWipeItems, colourWipeTotal,
   snapInItems, snapInTotal,
   isStaffRequest, expireCheckoutSession,
+  plainField, plainList, isEmail, isSafeEmail, isOrderId,
   jsonResponse
 } from './_shared.js';
 import { hasDb, ensureReady, claimNumber, releaseNumber, isConstraintError } from './_tickets.js';
@@ -25,17 +26,17 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json().catch(() => null);
 
     const email = String(body?.email || "").trim();
-    const phone = String(body?.phone || "").trim();
-    const packSizeRaw = body?.packSize;
-    const packType = body?.packType || 'standard';
-    const eventTag = body?.event || null;
+    const phone = plainField(String(body?.phone || "").trim(), 60);
+    const packSizeRaw = plainField(body?.packSize);
+    const packType = plainField(body?.packType) || 'standard';
+    const eventTag = plainField(body?.event) || null;
 
-    const productType = body?.productType || 'standard';
-    const flexiColor = body?.flexiColor || null;
-    const premadeSelections = body?.premadeSelections || [];
+    const productType = plainField(body?.productType) || 'standard';
+    const flexiColor = plainField(body?.flexiColor) || null;
+    const premadeSelections = plainList(body?.premadeSelections) || [];
 
-    const raffleNumber = body?.raffleNumber || null;
-    const eventId = body?.eventId || null;
+    const raffleNumber = plainField(body?.raffleNumber) || null;
+    const eventId = plainField(body?.eventId) || null;
     const manualStatus = body?.status || "draft";
 
     // MANUAL tickets come from the staff event page (event.html): paid in person, so they're
@@ -84,25 +85,26 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    const frameStyle = body?.frameStyle;
-    const frameSize = body?.frameSize;
-    const frameColor = body?.frameColor;
-    const includeMagnets = body?.includeMagnets;
-    const bandColor = body?.bandColor;
+    const frameStyle = plainField(body?.frameStyle);
+    const frameSize = plainField(body?.frameSize);
+    const frameColor = plainField(body?.frameColor);
+    const includeMagnets = plainField(body?.includeMagnets);
+    const bandColor = plainField(body?.bandColor);
 
     // Message Frame personalisation (text hard-capped at 20 chars server-side)
-    const customText = body?.customText != null ? String(body.customText).trim().slice(0, 20) : undefined;
-    const borderColor = body?.borderColor;
-    const bodyColor = body?.bodyColor;
-    const textColor = body?.textColor;
+    const customText = body?.customText != null ? String(body.customText).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 20) : undefined;
+    const borderColor = plainField(body?.borderColor);
+    const bodyColor = plainField(body?.bodyColor);
+    const textColor = plainField(body?.textColor);
 
-    const mothersPackage = body?.mothersPackage;
+    const mothersPackage = plainField(body?.mothersPackage);
 
     const isBasketDraft = body?.basketDraft === true;
     // Basket drafts skip email validation — real email is added at basket checkout time
-    if (!isBasketDraft && !/\S+@\S+\.\S+/.test(email)) {
+    if (isBasketDraft ? !isSafeEmail(email) : !isEmail(email)) {
       return jsonResponse({ error: "Invalid email." }, 400);
     }
+    if (body?.orderId && !isOrderId(body.orderId)) return jsonResponse({ error: "Invalid order." }, 400);
 
     // Voucher orders: keep packSizeRaw as a string, don't convert to Number
     const isVoucher = typeof packSizeRaw === 'string' && packSizeRaw.startsWith("voucher_");
@@ -251,7 +253,7 @@ export async function onRequestPost({ request, env }) {
 
     let socialPerm = existingOrder.socialPermission;
     if (body.socialPermission !== undefined) {
-      socialPerm = body.socialPermission;
+      socialPerm = plainField(body.socialPermission);
     }
 
     let finalStatus = existingOrder.status || "checkout_created";
@@ -263,7 +265,7 @@ export async function onRequestPost({ request, env }) {
       finalStatus = 'checkout_created';
     }
 
-    const shippingMethod = body?.shippingMethod || existingOrder.shippingMethod || (eventTag === 'MANUAL' ? 'COLLECT' : null);
+    const shippingMethod = plainField(body?.shippingMethod) || existingOrder.shippingMethod || (eventTag === 'MANUAL' ? 'COLLECT' : null);
     const finalPackSize = packSize || existingOrder.packSize;
 
     // Already sent to Stripe (single checkout or basket): that session charges the old price
@@ -306,15 +308,15 @@ export async function onRequestPost({ request, env }) {
       bodyColor: bodyColor || existingOrder.bodyColor || null,
       textColor: textColor || existingOrder.textColor || null,
       bandColor: bandColor || existingOrder.bandColor || null,
-      bandColors: body?.bandColors || existingOrder.bandColors || null,
-      bundleItems: body?.bundleItems || existingOrder.bundleItems || null,
+      bandColors: plainList(body?.bandColors) || existingOrder.bandColors || null,
+      bundleItems: plainList(body?.bundleItems) || existingOrder.bundleItems || null,
       ornamentDesigns: ornamentDesigns || existingOrder.ornamentDesigns || null,
       santaLetters: santaLetters || existingOrder.santaLetters || null,
       baubleCards: baubleCards || existingOrder.baubleCards || null,
       magnetCards: magnetCards || existingOrder.magnetCards || null,
       colourWipeDesigns: colourWipeDesigns || existingOrder.colourWipeDesigns || null,
       snapIns: snapIns || existingOrder.snapIns || null,
-      magnetOrientations: body?.magnetOrientations || existingOrder.magnetOrientations || null,
+      magnetOrientations: plainList(body?.magnetOrientations) || existingOrder.magnetOrientations || null,
 
       status: finalStatus,
 

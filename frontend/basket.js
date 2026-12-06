@@ -16,6 +16,11 @@
   let voucherApplied = 0;
   let voucherCode = '';
 
+  // Text that came from a saved order or the browser: always shown as plain text
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
   // ─── State management ──────────────────────────────────────────────────────
 
   function loadState() {
@@ -305,10 +310,10 @@
       html += `
         <div class="mm-item">
           <div>
-            <div class="mm-item-label">${item.label}</div>
+            <div class="mm-item-label">${esc(item.label)}</div>
             <div class="mm-item-price">£${Number(item.price).toFixed(2)}</div>
           </div>
-          <button class="mm-item-del" data-id="${item.orderId}" title="Remove">✕</button>
+          <button class="mm-item-del" data-id="${esc(item.orderId)}" title="Remove">✕</button>
         </div>`;
     }
 
@@ -362,8 +367,8 @@
       <button class="mm-back-link" id="mm-back-btn">← Back to basket</button>
 
       <div class="mm-section-title">Your details</div>
-      <input type="email" id="mm-email" placeholder="Email address" class="mm-input" autocomplete="email" value="${pre.email || ''}" />
-      <input type="tel" id="mm-phone" placeholder="Phone number" class="mm-input" autocomplete="tel" value="${pre.phone || ''}" />
+      <input type="email" id="mm-email" placeholder="Email address" class="mm-input" autocomplete="email" value="${esc(pre.email)}" />
+      <input type="tel" id="mm-phone" placeholder="Phone number" class="mm-input" autocomplete="tel" value="${esc(pre.phone)}" />
 
       <div class="mm-section-title">Shipping</div>
       <div class="mm-ship-options">

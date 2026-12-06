@@ -4,7 +4,7 @@
 
 import {
   jsonResponse, promoPercent, sendAdminEmail, sendPaidTelegram, sendPaidEmail, shopPrice, expireCheckoutSession,
-  cleanVoucherCode, voucherBalance, holdVoucher, releaseVoucherHolds,
+  cleanVoucherCode, voucherBalance, holdVoucher, releaseVoucherHolds, plainField, isEmail,
 } from './_shared.js';
 
 const pounds = (n) => Math.round(Number(n) * 100) / 100;
@@ -12,14 +12,16 @@ const pounds = (n) => Math.round(Number(n) * 100) / 100;
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
-    const { orderIds, email, phone, shippingMethod, socialPermission } = body;
+    const { orderIds, email } = body;
+    const phone = plainField(body.phone, 60);
+    const shippingMethod = plainField(body.shippingMethod), socialPermission = plainField(body.socialPermission);
     // Gift vouchers are stored upper case (voucher:MM-ABCD): use that form everywhere below
     const voucherCode = cleanVoucherCode(body.voucherCode);
 
     if (!Array.isArray(orderIds) || orderIds.length === 0) {
       return jsonResponse({ error: 'No items in basket.' }, 400);
     }
-    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+    if (!email || !isEmail(email)) {
       return jsonResponse({ error: 'Invalid email address.' }, 400);
     }
     if (!phone || phone.length < 6) {
@@ -188,7 +190,8 @@ export async function onRequestPost({ request, env }) {
       else if (order.productType === 'colour_wipe') name = Number(order.packSize) === 1 ? 'Christmas Colour & Wipe Set' : `${Number(order.packSize)} Christmas Colour & Wipe Sets`;
       else if (order.productType === 'snap_in') name = Number(order.packSize) === 1 ? 'Christmas Snap-In Magnet' : `${Number(order.packSize)} Christmas Snap-In Magnets`;
       else if (order.productType === 'frame' || order.productType === 'frames' || order.frameStyle) {
-        const style = (order.frameStyle || '').charAt(0).toUpperCase() + (order.frameStyle || '').slice(1);
+        const fs = String(order.frameStyle || '');
+        const style = fs.charAt(0).toUpperCase() + fs.slice(1);
         name = `${style} Frame (${order.frameSize || '?'} slots)`;
       } else {
         name = `${order.packSize} Custom Photo Magnets`;

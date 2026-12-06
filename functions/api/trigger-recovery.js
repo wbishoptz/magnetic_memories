@@ -27,7 +27,7 @@ export async function onRequestGet({ request, env }) {
   const paidStatuses = ["paid", "printing", "shipped", "complete"];
 
   for (const o of allOrders) {
-      if (o.email && paidStatuses.includes(o.status)) {
+      if (typeof o.email === 'string' && o.email && paidStatuses.includes(o.status)) {
           paidEmails.add(o.email.toLowerCase().trim());
       }
   }
@@ -43,7 +43,7 @@ export async function onRequestGet({ request, env }) {
     // - Must be 'draft' (we change this to 'abandoned' after sending, preventing loops)
     // - Must have Email
     // - Must NOT have sent recovery before
-    if (order.status === 'draft' && order.email && !order.recoverySent && !order.recoverySkipped && !order.basketDraft) {
+    if (order.status === 'draft' && typeof order.email === 'string' && order.email && !order.recoverySent && !order.recoverySkipped && !order.basketDraft) {
         
         const lastUpdate = new Date(order.updatedAt || order.createdAt).getTime();
         
@@ -83,7 +83,7 @@ async function sendRecoveryEmail(order, env) {
     const apiKey = env.RESEND_API_KEY;
     if (!apiKey) return false;
 
-    const recoveryLink = `https://magnetic-memories.pages.dev/?resumeOrder=${order.orderId}`;
+    const recoveryLink = `https://magnetic-memories.pages.dev/?resumeOrder=${encodeURIComponent(order.orderId)}`;
 
     const html = `
     <div style="font-family:sans-serif; color:#333; max-width:600px; margin:0 auto;">
