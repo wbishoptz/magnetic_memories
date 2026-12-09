@@ -328,7 +328,7 @@
     .order-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .admin-link { font-size: 13px; font-weight: 650; text-decoration: none; padding: 6px 0; }
     .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .opt-chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+    .opt-chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); overflow-wrap: anywhere; max-width: 100%; }
     .opt-chip b { color: var(--gold-2); margin-left: 4px; }
 
     /* States */
@@ -342,8 +342,23 @@
     @keyframes shimmer { to { background-position: -200% 0; } }
     .banner { margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,145,145,.35); background: rgba(255,145,145,.07); display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
     .foot-note { color: var(--faint); font-size: 12.5px; margin: 22px 4px 0; line-height: 1.55; }
-    .foot-note button { border: 0; background: none; color: var(--gold-2); padding: 0; font-size: inherit; text-decoration: underline; }
+    .foot-note button { border: 0; background: none; color: var(--gold-2); padding: 10px 2px; margin: -10px 0; font-size: inherit; text-decoration: underline; }
     .loading-dim { opacity: .55; transition: opacity .2s; }
+
+    /* Visitors */
+    .ideas { list-style: none; margin: 0; padding: 0; }
+    .ideas li { display: flex; gap: 12px; padding: 12px 4px; border-top: 1px solid var(--line); }
+    .ideas li:first-child { border-top: 0; padding-top: 2px; }
+    .idea-ico { font-size: 20px; line-height: 1.3; flex: none; width: 28px; text-align: center; }
+    .idea-body { min-width: 0; }
+    .idea-body b { display: block; font-weight: 700; overflow-wrap: anywhere; }
+    .idea-body p { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+    .ideas li.good b { color: #7fe0c2; }
+    .journeys { list-style: none; margin: 0; padding: 0; }
+    .journeys li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .journeys li:first-child { border-top: 0; }
+    .j-path { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+    .j-meta { display: flex; align-items: center; gap: 8px; flex: none; font-variant-numeric: tabular-nums; }
 
     @media (min-width: 640px) {
       .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -389,6 +404,8 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Products</button>
       <button class="tab" role="tab" id="tab-customers" aria-controls="view-customers" aria-selected="false" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>Customers</button>
+      <button class="tab" role="tab" id="tab-visitors" aria-controls="view-visitors" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Visitors</button>
     </nav>
     <div class="top-actions">
       <span class="updated" id="updated" aria-live="polite"></span>
@@ -440,6 +457,7 @@
     <section id="view-overview" class="view" role="tabpanel" aria-labelledby="tab-overview" hidden></section>
     <section id="view-products" class="view" role="tabpanel" aria-labelledby="tab-products" hidden></section>
     <section id="view-customers" class="view" role="tabpanel" aria-labelledby="tab-customers" hidden></section>
+    <section id="view-visitors" class="view" role="tabpanel" aria-labelledby="tab-visitors" hidden></section>
   </main>
 
   <div class="tip" id="tip" hidden></div>
@@ -938,7 +956,7 @@
     $('refresh').addEventListener('click', load);
 
     // ── Tabs ─────────────────────────────────────────────────────────────────
-    const TABS = ['overview', 'products', 'customers'];
+    const TABS = ['overview', 'products', 'customers', 'visitors'];
     function setTab(name, focus) {
       tab = name;
       for (const t of TABS) {
@@ -958,10 +976,10 @@
     for (const t of TABS) $('tab-' + t).addEventListener('click', () => setTab(t));
     $('tabs').addEventListener('keydown', (e) => {
       const i = TABS.indexOf(tab);
-      if (e.key === 'ArrowRight') { e.preventDefault(); setTab(TABS[(i + 1) % 3], true); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); setTab(TABS[(i + 2) % 3], true); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); setTab(TABS[(i + 1) % TABS.length], true); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setTab(TABS[(i + TABS.length - 1) % TABS.length], true); }
       else if (e.key === 'Home') { e.preventDefault(); setTab('overview', true); }
-      else if (e.key === 'End') { e.preventDefault(); setTab('customers', true); }
+      else if (e.key === 'End') { e.preventDefault(); setTab(TABS[TABS.length - 1], true); }
     });
 
     function render() {
@@ -972,6 +990,7 @@
       $('range-note').textContent = r.prev ? r.compare : '';
       if (tab === 'overview') renderOverview(r);
       else if (tab === 'products') renderProducts(r);
+      else if (tab === 'visitors') renderVisitors(r);
       else renderCustomers();
     }
     let resizeTimer = null;
@@ -1585,7 +1604,7 @@
     }
 
     // Date range picker
-    $('range-btn').addEventListener('click', () => openSheet('Show sales for', () => {
+    $('range-btn').addEventListener('click', () => openSheet(tab === 'visitors' ? 'Show visits for' : 'Show sales for', () => {
       const ul = h('ul', { class: 'presets' });
       for (const [k, label] of PRESETS) {
         const on = prefs.range === k;
@@ -1775,6 +1794,340 @@
     function openSale(s) {
       const inSheet = !!sheetEls;
       openSheet('Order', () => orderCard(s, true), inSheet);
+    }
+
+    // ── Visitors: the site's own visit stats (/api/admin-journeys) ──────────
+    // No cookies or names behind these: a visit is one browser tab's time on the site.
+    const PAGE_INFO = {
+      '/': ['Home page', '🏠'], '/magnets': ['Photo magnets', '🧲'], '/large-magnets': ['Large magnets', '🖼️'],
+      '/frames': ['Frames', '🪞'], '/keyrings': ['Keyrings', '🔑'], '/bundle': ['Openers & mirrors', '🍾'],
+      '/christmas-ornaments': ['Colour-in ornaments', '🎨'], '/snap-in-magnets': ['Snap-in magnets', '⭐'],
+      '/bauble-cards': ['Photo bauble cards', '🎄'], '/magnet-cards': ['Christmas magnet cards', '💌'],
+      '/colour-and-wipe': ['Colour & Wipe sets', '🖍️'], '/santa-letter': ['Letter from Santa', '🎅'],
+      '/valentines': ["Valentine's", '💝'], '/mothers-day': ["Mother's Day", '💐'], '/bingo': ['Bingo', '🎱'],
+      '/bingo-return': ['Bingo order page', '🎱'], '/return': ['Order status page', '📦'], '/legal': ['Privacy & terms', '📄'],
+      '/guest': ['Event guest page', '🎪'],
+    };
+    const pageLabel = (p) => (PAGE_INFO[p] ? PAGE_INFO[p][0] : p);
+    const pageEmoji = (p) => (PAGE_INFO[p] ? PAGE_INFO[p][1] : '📄');
+    const PHOTO_PAGES = new Set(['/magnets', '/large-magnets', '/frames', '/keyrings', '/bundle', '/snap-in-magnets', '/bauble-cards', '/magnet-cards', '/valentines', '/mothers-day', '/bingo', '/guest']);
+    const DEVICES = { phone: ['Phones', 'var(--s1)'], tablet: ['Tablets', 'var(--s2)'], computer: ['Computers', 'var(--s3)'] };
+    const PROBLEMS = {
+      alert: ['⚠️', (d) => `“${d.detail}” popped up`], upload_fail: ['🛑', () => 'Photo upload failed'],
+      order_fail: ['🛑', (d) => `Order couldn’t be made${d.detail ? ` (${d.detail})` : ''}`],
+      checkout_fail: ['🛑', (d) => `Checkout couldn’t open${d.detail ? ` (${d.detail})` : ''}`],
+      js_error: ['🐞', (d) => `Page error: ${d.detail}`], blocked: ['🔒', (d) => `Tapped “${d.detail}” while it was greyed out`],
+      dead: ['👆', (d) => `Tapped ${/\.(jpe?g|png|webp|gif|svg)$/i.test(d.detail) ? 'the picture ' + d.detail : '“' + d.detail + '”'}, nothing happened`],
+      rage: ['👆', (d) => `Tapped “${d.detail}” again and again`], pay_cancel: ['↩️', () => 'Went back from the payment page'],
+      voucher: ['🎁', () => 'Gift voucher or code not accepted'],
+    };
+    const regionName = (() => { try { const dn = new Intl.DisplayNames(['en-GB'], { type: 'region' }); return (c) => { try { return c && c.length === 2 && c !== '??' ? dn.of(c) : 'Not known'; } catch { return c; } }; } catch { return (c) => c; } })();
+    const rate = (a, b) => (b > 0 ? a / b : 0);
+    function duration(secs) {
+      const s = Math.max(0, Math.round(secs || 0));
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60);
+      return m < 60 ? `${m}m ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+    }
+    const journeyText = (path) => path.split(' > ').map(p => (p === '…' ? '…' : pageLabel(p))).join(' → ');
+
+    let vis = { key: '', data: null, loading: false, error: '', at: 0 };
+    let visChip = false;
+    const visKey = (r) => [r.from, r.to, r.prev ? r.prev.from : '', r.prev ? r.prev.to : ''].join('|');
+    async function visApi(method, query) {
+      const res = await fetch('/api/admin-journeys' + query, { method, headers: { Authorization: `Bearer ${adminKey}` }, cache: 'no-store' });
+      if (res.status === 401) { const e = new Error('unauthorised'); e.code = 401; throw e; }
+      let body = null;
+      try { body = await res.json(); } catch { body = null; }
+      if (!res.ok) { const e = new Error((body && body.error) || ''); e.body = body; throw e; }
+      return body;
+    }
+    async function loadVisitors(r, force) {
+      const key = visKey(r);
+      if (!force && vis.key === key && (vis.data || vis.loading || vis.error)) return;
+      vis = { key, data: vis.key === key ? vis.data : null, loading: true, error: '', at: 0 };
+      const qs = new URLSearchParams({ from: r.from, to: r.to });
+      if (r.prev) { qs.set('pfrom', r.prev.from); qs.set('pto', r.prev.to); }
+      try {
+        let d = null;
+        for (let i = 0; i < 40; i++) {
+          d = await visApi('GET', '?' + qs);
+          if (!d.waiting) break;
+          visChip = true;
+          setStatus(`Adding up earlier days of visits… ${num.format(d.waiting)} to go`, { spin: true, quiet: true });
+        }
+        if (vis.key !== key) return;
+        vis.data = d; vis.at = Date.now();
+      } catch (err) {
+        if (vis.key !== key) return;
+        if (err.code === 401) { vis.key = ''; adminKey = null; try { localStorage.removeItem(KEY_STORE); } catch {} showGate('That key didn’t work. Please try again.'); return; }
+        vis.error = !navigator.onLine ? 'You’re offline.' : (err.message || 'Couldn’t load the visit stats just now.');
+      } finally {
+        if (vis.key === key) vis.loading = false;
+        if (visChip) { visChip = false; setStatus(''); }
+        if (tab === 'visitors' && data && adminKey) {
+          const hadFocus = document.activeElement && document.activeElement !== document.body;
+          render();
+          if (hadFocus && !sheetEls && (!document.activeElement || document.activeElement === document.body)) { const t = $('tab-visitors'); if (t && t.offsetParent) t.focus(); }
+        }
+      }
+    }
+    // Refresh, or coming back to the page after a while: fetch the visits again, keeping the
+    // old numbers on screen meanwhile
+    const refreshVisitors = () => { if (tab === 'visitors' && data && adminKey) loadVisitors(resolveRange(), true); else vis.key = ''; };
+    $('refresh').addEventListener('click', refreshVisitors);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && vis.at && Date.now() - vis.at > 5 * 60000 && !sheetEls) refreshVisitors();
+    });
+
+    function funnelBars(steps) {
+      // The step after the biggest fall is drawn bright; the rest muted
+      let worst = -1, worstLoss = 0;
+      for (let i = 1; i < steps.length; i++) {
+        const loss = steps[i - 1][1] > 0 ? 1 - steps[i][1] / steps[i - 1][1] : 0;
+        if (steps[i - 1][1] >= 5 && loss > worstLoss) { worstLoss = loss; worst = i; }
+      }
+      const top = Math.max(1, steps[0][1]);
+      return rankedBars(steps.map(([label, v], i) => ({
+        label, value: v, muted: worst > 0 && i !== worst,
+        valueText: i ? `${num.format(v)} (${pctText(rate(v, steps[i - 1][1]))})` : num.format(v),
+        sub: i === worst ? 'biggest drop' : null,
+      })), top);
+    }
+    function problemRows(list) {
+      return list.map(x => {
+        const def = PROBLEMS[x.name];
+        return { icon: def[0], text: def[1](x), path: x.path, count: x.count, visits: x.visits };
+      }).sort((a, b) => b.count - a.count);
+    }
+    function problemsOf(d, path) {
+      const rows = d.details.filter(x => PROBLEMS[x.name] && x.name !== 'upload_fail' && x.name !== 'voucher' && x.name !== 'pay_cancel' && (!path || x.path === path));
+      for (const e of d.events) {
+        if ((e.name === 'upload_fail' || e.name === 'pay_cancel') && (!path || e.path === path)) rows.push({ ...e, count: e.name === 'upload_fail' ? (e.total || e.count) : e.count, detail: '' });
+      }
+      for (const x of d.details) if (x.name === 'voucher' && x.detail === 'not accepted' && (!path || x.path === path)) rows.push(x);
+      return problemRows(rows);
+    }
+    function problemList(rows, showPage) {
+      return h('ul', { class: 'ev-list' }, rows.map(p => h('li', null,
+        h('b', null, h('span', { 'aria-hidden': 'true' }, p.icon + ' '), p.text),
+        h('span', { class: 'muted small' }, `${showPage ? pageLabel(p.path) + ' · ' : ''}${plural(p.count, ['time', 'times'])}`))));
+    }
+
+    function renderVisitors(r) {
+      const view = $('view-visitors');
+      if (vis.key !== visKey(r)) loadVisitors(r);
+      if (!vis.data) {
+        if (vis.error) {
+          view.replaceChildren(h('div', { class: 'banner', role: 'alert' }, h('span', null, vis.error),
+            h('button', { class: 'ghost-btn', type: 'button', onclick: () => { loadVisitors(resolveRange(), true); render(); } }, 'Try again')));
+        } else {
+          const live = h('span', { class: 'sr', role: 'status' });
+          setTimeout(() => { live.textContent = 'Loading visits…'; }, 80); // filled after it's on the page, so it's read out
+          view.replaceChildren(h('div', null, live,
+            h('div', { class: 'skel', style: 'height:280px; margin-top:14px;' }),
+            h('div', { class: 'kpis' }, [1, 2, 3, 4].map(() => h('div', { class: 'skel', style: 'height:104px' })))));
+        }
+        return;
+      }
+      const d = vis.data, t = d.total, p = d.prev ? d.prev.total : null;
+      const nodes = [];
+      if (!d.first) {
+        nodes.push(h('section', { class: 'card', style: 'margin-top:14px' }, emptyState('🌱', 'No visits counted yet',
+          'Visits are counted from when this update goes live on the site. Have a look again tomorrow.')), visitorsFoot(d));
+        view.replaceChildren(...nodes);
+        return;
+      }
+
+      // Hero: visits over time
+      const span = { from: r.from < d.first ? d.first : r.from, to: r.to < d.first ? d.first : r.to };
+      const bk = makeBuckets(span);
+      for (const day of d.days) { const i = bk.at(day.day); if (i !== undefined) { bk.list[i].value += day.visits; bk.list[i].count += day.paid; } }
+      for (const b of bk.list) b.sub = b.count ? `${num.format(b.count)} paid` : 'No payments';
+      const phones = (d.devices.find(x => x.name === 'phone') || { visits: 0 }).visits;
+      const hero = h('section', { class: 'card hero', 'aria-labelledby': 'v-hero-label' },
+        h('div', { class: 'hero-label', id: 'v-hero-label' }, 'Visits'),
+        h('div', { class: 'hero-value' }, num.format(t.visits)),
+        h('div', { class: 'hero-row' },
+          p ? deltaChip(t.visits, p.visits) : null,
+          h('span', null, p ? `${num.format(p.visits)} ${r.compare.replace(/^vs /, 'in ')}` : `${plural(t.views, ['page view', 'page views'])}`),
+          t.visits ? h('span', null, `${pctText(rate(phones, t.visits))} on phones`) : null));
+      if (t.visits) {
+        const unitName = { day: 'day', week: 'week', month: 'month' }[bk.unit];
+        hero.append(columnChart({ buckets: bk.list, fmt: (v) => plural(v, ['visit', 'visits']), axisFmt: (v) => num.format(Math.round(v)), height: window.innerWidth >= 900 ? 220 : 180, ariaLabel: `Visits each ${unitName}` }));
+        const tblBtn = h('button', { class: 'ghost-btn', type: 'button', 'aria-expanded': 'false' }, 'Table');
+        const tbl = h('div', { class: 'tbl-wrap', hidden: true }, makeTable([capitalise(unitName), 'Visits', 'Paid'], bk.list.map(b => [b.long, num.format(b.value), num.format(b.count)]), [1, 2]));
+        tblBtn.onclick = () => { const o = tblBtn.getAttribute('aria-expanded') !== 'true'; tblBtn.setAttribute('aria-expanded', String(o)); tblBtn.textContent = o ? 'Hide table' : 'Table'; tbl.hidden = !o; };
+        const asOf = d.todayAt && r.to >= d.today ? ` · today’s numbers as of ${new Date(d.todayAt * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Gibraltar' })}` : '';
+        hero.append(h('div', { class: 'chart-foot' }, h('span', null, `Each column is a ${unitName}`, r.from < d.first ? ` · counting started ${dayLabel(d.first, true)}` : '', asOf), tblBtn), tbl);
+      } else {
+        hero.append(emptyState('🌙', 'No visits in this period', 'Try a longer range with the date button above.'));
+      }
+      nodes.push(hero);
+      if (!t.visits) { nodes.push(visitorsFoot(d)); view.replaceChildren(...nodes); return; }
+
+      // KPI tiles
+      const tiles = [
+        { label: 'Looked at a product', value: pctText(rate(t.product, t.visits)), sub: p && p.visits ? `${pctText(rate(p.product, p.visits))} before` : `${num.format(t.product)} visits` },
+        { label: 'Paid', value: num.format(t.paid), d: p && deltaChip(t.paid, p.paid), sub: `${pctText(rate(t.paid, t.visits))} of visits` },
+        { label: 'Left after one page', value: pctText(rate(t.onePage, t.visits)), sub: p && p.visits ? `${pctText(rate(p.onePage, p.visits))} before` : `${num.format(t.onePage)} visits` },
+        { label: 'Time on the site', value: duration(rate(t.secs, t.visits)), sub: 'per visit, on average' },
+      ];
+      nodes.push(h('div', { class: 'kpis' }, tiles.map(x => h('section', { class: 'card kpi' },
+        h('div', { class: 'kpi-label' }, x.label), h('div', { class: 'kpi-value' }, x.value),
+        x.d ? h('div', { class: 'kpi-foot' }, x.d) : null,
+        h('div', { class: 'kpi-sub' }, x.sub)))));
+
+      // Things to look at
+      const ideas = d.insights || [];
+      nodes.push(h('div', { class: 'grid' }, h('section', { class: 'card', 'aria-labelledby': 'v-ideas' },
+        h('div', { class: 'card-head' }, h('div', null, h('h2', { id: 'v-ideas' }, 'Things to look at'),
+          h('p', { class: 'hint' }, 'Worked out from the visits in this period, biggest first'))),
+        ideas.length ? h('ul', { class: 'ideas' }, ideas.map(i => h('li', { class: i.good ? 'good' : null },
+          h('span', { class: 'idea-ico', 'aria-hidden': 'true' }, i.icon),
+          h('div', { class: 'idea-body' }, h('b', null, i.title), h('p', null, i.text),
+            i.path && PAGE_INFO[i.path] ? h('button', { class: 'link-btn', type: 'button', onclick: () => openVisitorPage(i.path) }, `See ${pageLabel(i.path)} →`) : null))))
+          : emptyState('🎉', 'Nothing stands out', t.visits < 100 ? 'With more visits, ideas will show up here.' : 'Visits are flowing nicely in this period.'))));
+
+      // Funnel + products
+      const steps = [['Visited the site', t.visits], ['Looked at a product', t.product], ['Started choosing', t.started], ['Made an order', t.ordered], ['Opened checkout', t.checkout], ['Paid', t.paid]];
+      const funnelCard = chartCard('From visit to paid', 'Visits that got as far as each step, and the share of the step before. The bright bar is where most are lost.', funnelBars(steps),
+        makeTable(['Step', 'Visits', 'Of the step before'], steps.map(([k, v], i) => [k, num.format(v), i ? pctText(rate(v, steps[i - 1][1])) : '']), [1, 2]),
+        h('p', { class: 'small faint', style: 'margin:10px 0 0' }, '“Started” means they chose a photo or option or tapped a button on a product page. “Paid” is visits that came back from Stripe paid, so it can be a little under your real orders.'));
+      const prods = d.products.filter(x => x.visits > 0);
+      const prodCard = chartCard('Products', 'Visits to each product page. Tap one to see its journey.',
+        prods.length ? rankedBars(prods.slice(0, 8).map(x => ({
+          label: `${pageEmoji(x.path)} ${pageLabel(x.path)}`, value: x.visits, valueText: num.format(x.visits),
+          sub: `${num.format(x.paid)} paid`,
+          onClick: () => openVisitorPage(x.path),
+        }))) : emptyState('🛍️', 'No product pages visited'),
+        prods.length ? makeTable(['Page', 'Visits', 'Started', 'Chose a photo', 'Ordered', 'Basket', 'Checkout', 'Paid'],
+          prods.map(x => [pageLabel(x.path), num.format(x.visits), num.format(x.started), PHOTO_PAGES.has(x.path) ? num.format(x.picked) : '–', num.format(x.ordered), num.format(x.basket), num.format(x.checkout), num.format(x.paid)]), [1, 2, 3, 4, 5, 6, 7]) : null,
+        prods.length > 8 ? h('button', { class: 'link-btn', type: 'button', onclick: () => openSheet('Products', () => rankedBars(prods.map(x => ({ label: `${pageEmoji(x.path)} ${pageLabel(x.path)}`, value: x.visits, valueText: num.format(x.visits), sub: `${num.format(x.paid)} paid`, onClick: () => openVisitorPage(x.path, true) })))) }, `See all ${prods.length} →`) : null);
+      nodes.push(h('div', { class: 'grid two' }, funnelCard, prodCard));
+
+      // Where from + devices
+      const srcRows = d.sources.slice(0, 8).map(x => ({ label: x.name, value: x.visits, valueText: num.format(x.visits), sub: `${num.format(x.paid)} paid · ${pctText(rate(x.paid, x.visits))}` }));
+      const camps = d.campaigns.filter(c => c.visits > 0).sort((a, b) => b.visits - a.visits).slice(0, 6);
+      const srcCard = chartCard('Where visits come from', '“Direct” is typed in, a bookmark, or a link shared in WhatsApp or an app that hides where it came from.',
+        rankedBars(srcRows),
+        makeTable(['Source', 'Visits', 'Left after one page', 'Started', 'Paid', 'Paid %'], d.sources.map(x => [x.name, num.format(x.visits), pctText(rate(x.onePage, x.visits)), num.format(x.started), num.format(x.paid), pctText(rate(x.paid, x.visits))]), [1, 2, 3, 4, 5]),
+        camps.length ? h('div', null, h('div', { class: 'section-title' }, 'Tagged links (utm campaign)'),
+          h('ul', { class: 'ev-list' }, camps.map(c => h('li', null, h('b', null, c.name), h('span', { class: 'muted small' }, `${c.source} · ${plural(c.visits, ['visit', 'visits'])} · ${num.format(c.paid)} paid`))))) : null);
+      const devParts = Object.entries(DEVICES).map(([k, [label, color]]) => ({ label, color, value: (d.devices.find(x => x.name === k) || { visits: 0 }).visits }));
+      const devCard = chartCard('Phones and computers', 'How visits split, and how many of each paid',
+        h('div', null, segmentedBar(devParts, (v) => plural(v, ['visit', 'visits'])),
+          h('div', { class: 'pair', style: 'margin-top:14px' }, ['phone', 'computer'].map(k => {
+            const x = d.devices.find(y => y.name === k) || { visits: 0, paid: 0 };
+            return h('div', { class: 'stat-mini' }, h('div', { class: 'k' }, `Paid on ${k === 'phone' ? 'phones' : 'computers'}`), h('div', { class: 'v' }, pctText(rate(x.paid, x.visits))), h('div', { class: 'faint small' }, `${num.format(x.paid)} of ${plural(x.visits, ['visit', 'visits'])}`));
+          }))),
+        makeTable(['Browser', 'System', 'Visits', 'Paid'], d.browsers.slice(0, 12).map(x => [x.name, x.os, num.format(x.visits), num.format(x.paid)]), [2, 3]));
+      nodes.push(h('div', { class: 'grid two' }, srcCard, devCard));
+
+      // Where people leave + journeys
+      const leave = d.pages.filter(x => x.views >= 5 && x.exits > 0).sort((a, b) => b.exits - a.exits).slice(0, 8);
+      const leaveCard = chartCard('Where people leave', 'The last page of a visit. The order status page is a good place to end.',
+        leave.length ? rankedBars(leave.map(x => ({ label: `${pageEmoji(x.path)} ${pageLabel(x.path)}`, value: x.exits, valueText: num.format(x.exits), muted: x.path === '/return' || x.path === '/bingo-return', sub: `${pctText(rate(x.exits, x.views))} of its views`, onClick: () => openVisitorPage(x.path) }))) : emptyState('🚪', 'Not enough visits yet'),
+        makeTable(['Page', 'Views', 'Visits', 'First page', 'Last page', 'Time there', 'Scrolled'], d.pages.map(x => [pageLabel(x.path), num.format(x.views), num.format(x.visits), num.format(x.entries), num.format(x.exits), duration(rate(x.secs, x.timed)), x.scrolled ? `${Math.round(x.scrollSum / x.scrolled)}%` : '–']), [1, 2, 3, 4, 5, 6]));
+      const showJ = 8;
+      const jList = (list) => h('ol', { class: 'journeys' }, list.map(j => h('li', null,
+        h('span', { class: 'j-path' }, journeyText(j.path)),
+        h('span', { class: 'j-meta' }, h('b', null, num.format(j.visits)), j.paid ? h('span', { class: 'badge teal' }, `${num.format(j.paid)} paid`) : null))));
+      const jCard = h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Common journeys'), h('p', { class: 'hint' }, 'The pages a visit went through, in order, until it left'))),
+        d.journeys.length ? jList(d.journeys.slice(0, showJ)) : emptyState('🧭', 'No journeys yet'),
+        d.journeys.length > showJ ? h('button', { class: 'link-btn', type: 'button', onclick: () => openSheet('Common journeys', () => jList(d.journeys)) }, `See the top ${d.journeys.length} →`) : null);
+      nodes.push(h('div', { class: 'grid two' }, leaveCard, jCard));
+
+      // Problems, speed, times, countries
+      const probs = problemsOf(d);
+      const probCard = h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Problems customers hit'), h('p', { class: 'hint' }, 'Messages, failures and taps that did nothing'))),
+        probs.length ? problemList(probs.slice(0, 8), true) : emptyState('✅', 'No problems seen in this period'),
+        probs.length > 8 ? h('button', { class: 'link-btn', type: 'button', onclick: () => openSheet('Problems customers hit', () => problemList(probs, true)) }, `See all ${probs.length} →`) : null);
+      const phoneSpeed = d.speed.filter(x => x.dev === 'phone' && x.loads >= 3).map(x => ({ ...x, avg: x.ms / x.loads })).sort((a, b) => b.avg - a.avg);
+      const speedCard = chartCard('Speed on phones', 'Average time for a page to finish loading on a phone. Over 3 seconds starts to lose people.',
+        phoneSpeed.length ? rankedBars(phoneSpeed.slice(0, 6).map(x => ({ label: pageLabel(x.path), value: x.avg, valueText: `${(x.avg / 1000).toFixed(1)}s`, muted: x.avg < 3000, sub: plural(x.loads, ['load', 'loads']) }))) : emptyState('⏱️', 'Not enough phone visits yet'),
+        makeTable(['Page', 'Device', 'Loads', 'Average', 'Over 4s'], d.speed.slice().sort((a, b) => a.path.localeCompare(b.path)).map(x => [pageLabel(x.path), x.dev, num.format(x.loads), `${(rate(x.ms, x.loads) / 1000).toFixed(1)}s`, num.format(x.slow)]), [2, 3, 4]));
+      const hours = new Array(24).fill(0);
+      for (const x of d.hours) if (x.hour >= 0 && x.hour < 24) hours[x.hour] += x.visits;
+      const maxH = hours.indexOf(Math.max(...hours));
+      const hourText = (x) => (x === 0 ? 'midnight' : x === 12 ? 'noon' : x < 12 ? `${x}am` : `${x - 12}pm`);
+      const timeCard = chartCard('Busiest times', `Most visits come in around ${hourText(maxH)} (Gibraltar time).`,
+        columnChart({ buckets: hours.map((v, i) => ({ label: hourText(i), long: `${hourText(i)} to ${hourText((i + 1) % 24)}`, value: v })), fmt: (v) => plural(v, ['visit', 'visits']), axisFmt: (v) => num.format(Math.round(v)), height: 150, highlight: maxH, ariaLabel: 'Visits by hour of the day' }),
+        makeTable(['Hour', 'Visits'], hours.map((v, i) => [`${hourText(i)} to ${hourText((i + 1) % 24)}`, num.format(v)]), [1]));
+      const ccCard = chartCard('Where they are', 'The country of the internet connection (the address itself is never kept)',
+        rankedBars(d.countries.slice(0, 6).map(x => ({ label: regionName(x.name), value: x.visits, valueText: num.format(x.visits), sub: `${num.format(x.paid)} paid` }))),
+        makeTable(['Country', 'Visits', 'Paid'], d.countries.map(x => [regionName(x.name), num.format(x.visits), num.format(x.paid)]), [1, 2]));
+      nodes.push(h('div', { class: 'grid two' }, probCard, speedCard));
+      nodes.push(h('div', { class: 'grid two' }, timeCard, ccCard));
+      nodes.push(visitorsFoot(d));
+      view.replaceChildren(...nodes);
+    }
+
+    function visitorsFoot(d) {
+      const mailState = h('span', { 'aria-hidden': 'true' }, d.weeklyEmail ? ': on' : ': off');
+      const mailBtn = h('button', { type: 'button', role: 'switch', 'aria-checked': String(!!d.weeklyEmail) }, 'Monday email', mailState);
+      const sendBtn = h('button', { type: 'button' }, 'Email me last week’s now');
+      mailBtn.onclick = async () => {
+        mailBtn.disabled = true;
+        try {
+          const res = await visApi('POST', `?mail=${d.weeklyEmail ? 'off' : 'on'}`);
+          d.weeklyEmail = !!res.weeklyEmail;
+          mailState.textContent = d.weeklyEmail ? ': on' : ': off';
+          mailBtn.setAttribute('aria-checked', String(d.weeklyEmail));
+          setStatus(d.weeklyEmail ? '✓ The Monday email is on' : 'The Monday email is off', { hideAfter: 4000 });
+        } catch (err) { setStatus('Couldn’t change that just now.', { warn: true, hideAfter: 5000 }); }
+        finally { mailBtn.disabled = false; }
+      };
+      sendBtn.onclick = async () => {
+        sendBtn.disabled = true;
+        try { await visApi('POST', '?send=1'); setStatus('✓ Sent. It goes to the address that gets your order emails.', { hideAfter: 6000 }); }
+        catch (err) { setStatus(err.body && err.body.why === 'email not set up' ? 'Email isn’t set up on the site, so it couldn’t be sent.' : 'Couldn’t send it just now.', { warn: true, hideAfter: 6000 }); }
+        finally { sendBtn.disabled = false; }
+      };
+      return h('p', { class: 'foot-note' },
+        'Visits are counted by the shop’s own website: no cookies, no names, emails or internet addresses, no tracking companies, and nothing that recognises a person next time. A visit is one browser tab’s time on the site, until it’s left for 30 minutes. People whose browser asks not to be tracked aren’t counted. Today’s numbers are updated up to every half hour. Times are Gibraltar time.',
+        d.first ? ` Counting started ${dayLabel(d.first, true)}.` : '', ' ',
+        mailBtn, ' · ', sendBtn, ' · ', h('button', { type: 'button', onclick: lock }, 'Lock this device'));
+    }
+
+    // One page's journey: how people got there, what they did, where they went next
+    function openVisitorPage(path, push) {
+      const d = vis.data;
+      if (!d) return;
+      openSheet(`${pageEmoji(path)} ${pageLabel(path)}`, () => {
+        const pg = d.pages.find(x => x.path === path) || { views: 0, visits: 0, entries: 0, exits: 0, secs: 0, timed: 0, scrollSum: 0, scrolled: 0 };
+        const pr = d.products.find(x => x.path === path);
+        const wrap = h('div', null,
+          h('div', { class: 'stats4', style: 'margin-top:0' },
+            statBox('Views', num.format(pg.views)), statBox('Visits', num.format(pg.visits)),
+            statBox('Time there', duration(rate(pg.secs, pg.timed))), statBox('Left from here', pctText(rate(pg.exits, pg.views)))));
+        if (pr && pr.visits) {
+          const st = [['Visited this page', pr.visits], ['Started choosing', pr.started]];
+          if (PHOTO_PAGES.has(path)) st.push(['Chose a photo', pr.picked]);
+          st.push(['Made an order', pr.ordered], ['Opened checkout', pr.checkout], ['Paid', pr.paid]);
+          wrap.append(h('div', { class: 'section-title' }, 'From visit to paid'), funnelBars(st),
+            h('p', { class: 'small faint', style: 'margin:8px 0 0' }, `${num.format(pr.basket)} added it to the basket.${pr.heic ? ` ${num.format(pr.heic)} chose an iPhone (HEIC) photo.` : ''}`));
+        }
+        const into = d.flows.filter(f => f.to === path).slice(0, 6);
+        const fromRows = [{ label: 'Started their visit here', value: pg.entries, valueText: num.format(pg.entries) }, ...into.map(f => ({ label: `From ${pageLabel(f.from)}`, value: f.count, valueText: num.format(f.count) }))].filter(x => x.value > 0).sort((a, b) => b.value - a.value);
+        if (fromRows.length) wrap.append(h('div', { class: 'section-title' }, 'How people got here'), rankedBars(fromRows));
+        const out = d.flows.filter(f => f.from === path).slice(0, 6);
+        const toRows = [{ label: 'Left the site', value: pg.exits, valueText: num.format(pg.exits), muted: true }, ...out.map(f => ({ label: `To ${pageLabel(f.to)}`, value: f.count, valueText: num.format(f.count) }))].filter(x => x.value > 0).sort((a, b) => b.value - a.value);
+        if (toRows.length) wrap.append(h('div', { class: 'section-title' }, 'Where they went next'), rankedBars(toRows));
+        const chips = (name) => d.details.filter(x => x.path === path && x.name === name).sort((a, b) => b.count - a.count).slice(0, 16);
+        const chosen = chips('choose'), tapped = chips('tap'), outs = chips('out');
+        if (chosen.length) wrap.append(h('div', { class: 'section-title' }, 'Options chosen'), h('div', { class: 'opt-chips' }, chosen.map(x => h('span', { class: 'opt-chip' }, x.detail, h('b', null, `×${num.format(x.count)}`)))));
+        if (tapped.length) wrap.append(h('div', { class: 'section-title' }, 'Buttons tapped'), h('div', { class: 'opt-chips' }, tapped.map(x => h('span', { class: 'opt-chip' }, x.detail, h('b', null, `×${num.format(x.count)}`)))));
+        if (outs.length) wrap.append(h('div', { class: 'section-title' }, 'Links to other sites'), h('div', { class: 'opt-chips' }, outs.map(x => h('span', { class: 'opt-chip' }, x.detail, h('b', null, `×${num.format(x.count)}`)))));
+        const probs = problemsOf(d, path);
+        if (probs.length) wrap.append(h('div', { class: 'section-title' }, 'Problems here'), problemList(probs, false));
+        const sp = d.speed.filter(x => x.path === path);
+        if (sp.length) wrap.append(h('div', { class: 'section-title' }, 'Load time'), h('div', { class: 'opt-chips' }, sp.map(x => h('span', { class: 'opt-chip' }, DEVICES[x.dev] ? DEVICES[x.dev][0] : x.dev, h('b', null, `${(rate(x.ms, x.loads) / 1000).toFixed(1)}s`)))));
+        if (/^\/[a-z0-9\-]*$/.test(path)) wrap.append(h('p', { style: 'margin:18px 0 0' }, h('a', { class: 'admin-link', href: path, target: '_blank', rel: 'noopener' }, 'Open the page ↗')));
+        return wrap;
+      }, push);
     }
 
     // ── Start ────────────────────────────────────────────────────────────────

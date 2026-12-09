@@ -28,6 +28,7 @@
     .note { background: rgba(89,201,165,0.08); border:1px solid rgba(89,201,165,0.4); border-radius:10px; padding:12px 16px; font-size:14px; color:#2b6b5c; margin: 16px 0; }
     footer { text-align:center; color:var(--muted); font-size:12px; margin-top:40px; }
   </style>
+  <script src="/journey.js" defer></script>
 </head>
 <body>
   <script src="/notice.js"></script>
@@ -35,7 +36,7 @@
     <a href="/" class="back">← Back to Magnetic Memories</a>
     <img src="/logo.png" alt="Magnetic Memories" class="logo" />
     <h1>Privacy &amp; Terms</h1>
-    <p class="updated">Last updated: June 2026</p>
+    <p class="updated">Last updated: December 2026</p>
 
     <div class="card">
       <h2>Privacy Policy</h2>
@@ -48,6 +49,7 @@
         <li><strong>Your details</strong> — name, email address, phone number, and (for delivery) your postal address.</li>
         <li><strong>Your photos</strong> — the images you upload to be printed on your order.</li>
         <li><strong>Order information</strong> — what you bought, your chosen options, and order status.</li>
+        <li><strong>Visit stats</strong> — how people use the website, without knowing who they are (see below).</li>
       </ul>
 
       <h3>How we use it</h3>
@@ -73,8 +75,42 @@
       </ul>
       <p>We never sell your personal data.</p>
 
-      <h3>Cookies &amp; tracking</h3>
-      <p>We don't use advertising or tracking cookies. Your basket is stored only in your own browser. We may use privacy-friendly, anonymous visitor analytics that don't identify you.</p>
+      <h3>Cookies &amp; visit stats</h3>
+      <p>We don't use cookies or advertising trackers, and no tracking company sees your visit. Your basket is stored only in your own browser.</p>
+      <p>Our own website counts visits so we can see which pages help people and where they get stuck. For each visit it notes:</p>
+      <ul>
+        <li>the pages you look at, how long you spend on them and how far you scroll</li>
+        <li>the buttons and options you tap (their name, never what you type)</li>
+        <li>how many photos you choose and their file type (never the photos or their names)</li>
+        <li>whether you order, open checkout and pay, and the price of anything you add to the basket</li>
+        <li>any message or error the page shows you, and links you follow to other sites</li>
+        <li>how long pages take to load, the kind of device and browser, and the website, app or link that sent you here</li>
+        <li>your country (worked out from your connection) and the hour of your visit</li>
+      </ul>
+      <p>To link the pages of one visit, a random visit number is kept in your browser tab. A new one starts when you close the tab or leave it for 30 minutes, so it can't recognise you on another visit. We don't keep your IP address. The stats are stored with our website (hosted by Cloudflare) and only we see them. The day-by-day details are deleted after 120 days, and after that only totals are kept.</p>
+      <p id="stats-choice">If your browser is set to ask sites not to track you (Global Privacy Control or “Do Not Track”), visits aren't counted. You can also turn them off on this device:
+        <button type="button" id="stats-btn" style="font:inherit; color:#2b8a78; background:none; border:0; padding:4px 0; text-decoration:underline; cursor:pointer; min-height:44px;">Turn off visit stats</button>
+        <span id="stats-state" role="status"></span></p>
+      <script>
+        (function () {
+          var btn = document.getElementById('stats-btn'), state = document.getElementById('stats-state');
+          var asked = navigator.globalPrivacyControl || navigator.doNotTrack === '1';
+          function isOff() { try { return localStorage.getItem('mm_no_stats') === '1'; } catch (e) { return false; } }
+          function show() {
+            if (asked) { btn.hidden = true; state.textContent = 'Your browser already asks not to be tracked, so your visits aren’t counted.'; return; }
+            btn.textContent = isOff() ? 'Turn visit stats back on' : 'Turn off visit stats';
+            state.textContent = isOff() ? 'Visit stats are off on this device.' : '';
+          }
+          btn.addEventListener('click', function () {
+            try {
+              if (isOff()) localStorage.removeItem('mm_no_stats');
+              else { localStorage.setItem('mm_no_stats', '1'); sessionStorage.removeItem('mm_visit'); }
+            } catch (e) { state.textContent = 'Your browser won’t let us save that choice.'; return; }
+            show();
+          });
+          show();
+        })();
+      </script>
 
       <h3>Your rights</h3>
       <p>You can ask us to see, correct, or delete the personal data we hold about you at any time — just message us on WhatsApp and we'll sort it.</p>
