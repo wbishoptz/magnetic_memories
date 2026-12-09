@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin.html
+Disallow: /dashboard
 Disallow: /event.html
 Disallow: /return.html
 Disallow: /bingo-return.html

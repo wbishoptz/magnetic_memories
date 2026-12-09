@@ -103,6 +103,7 @@
             <button class="nav-btn" id="nav-drafts">Drafts</button>
             <button class="nav-btn" id="nav-vouchers">Vouchers</button>
             <button class="nav-btn" id="nav-events">🎪 Events</button>
+            <a class="nav-btn" href="/dashboard.html" style="text-decoration:none;" title="Sales history and customers">📊 Dashboard</a>
           </div>
           <button id="print-lab-btn" style="margin-left:14px; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; border:1px solid #1f2933; background:#0b1220; color:#5eead4; cursor:pointer;" title="Upload photos and download a 2.5×3.5 inch print sheet">🖼️ 2.5×3.5 Lab</button>
           <button id="jigsaw-lab-btn" style="margin-left:8px; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; border:1px solid #1f2933; background:#0b1220; color:#fcd34d; cursor:pointer;" title="One photo across several magnets (e.g. 2×2) - download a print sheet">🧩 Jigsaw Lab</button>
@@ -385,10 +386,32 @@
           keyBadge.style.display = "inline-flex"; 
           keyForm.style.opacity = "0.3"; keyForm.style.pointerEvents = "none"; 
           headerSubtitle.textContent = "Loading...";
-          loadOrders();
+          loadOrders().then(loaded => { if (loaded) openLinked(); });
           maybeAutoCleanup();
         }
       })();
+
+      // The dashboard links here as admin.html?order=<id> (open that order's details)
+      // or admin.html?view=drafts (unpaid checkouts)
+      function openLinked() {
+        const params = new URLSearchParams(window.location.search);
+        const view = params.get("view"), id = params.get("order");
+        if (!view && !id) return;
+        // Only once: a refresh later shouldn't jump back to it
+        params.delete("view"); params.delete("order");
+        history.replaceState(null, "", window.location.pathname + (params.toString() ? "?" + params : "") + window.location.hash);
+        if (view === "drafts") { switchMode('drafts'); return; }
+        if (!id || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) return;
+        const o = orders.find(x => x.orderId === id);
+        if (o && !o.eventId && o.status !== 'draft' && o.status !== 'abandoned') {
+          document.getElementById("date-filter").value = "all"; // it may be older than 7 days
+          applyFilters();
+        }
+        selectedOrderId = id;
+        if (currentMode === 'orders' || currentMode === 'drafts') renderOrders();
+        loadOrderDetails(id);
+        if (window.innerWidth <= 900) detailsContainer.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
 
       // Fire-and-forget: asks the server to purge 30-day-old photos.
       // The server only actually runs it once per ~24h, so opening the admin
@@ -402,7 +425,7 @@
         const value = keyInput.value.trim(); if (!value) return;
         adminKey = value; localStorage.setItem("mm_admin_key", adminKey);
         keyBadge.style.display = "inline-flex";
-        loadOrders();
+        loadOrders().then(loaded => { if (loaded) openLinked(); });
         maybeAutoCleanup();
       });
 
@@ -2959,6 +2982,7 @@
           if (res.status === 401) { headerSubtitle.textContent = "Invalid admin key."; listContainer.innerHTML = '<div class="empty-state">Invalid key.</div>'; return; }
           const data = await res.json();
           orders = tidyOrders(data.orders); noteOrdersFetched(res); applyFilters();
+          return true;
         } catch (err) { listContainer.innerHTML = '<div class="empty-state">Error loading orders.</div>'; }
       }
 

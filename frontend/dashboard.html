@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0b1210" />
+  <title>Dashboard – Magnetic Memories</title>
+  <link rel="icon" href="/logo.png" />
+  <!-- Admin only: sales history and customer profiles. Everything is drawn here, with no
+       outside scripts, fonts or trackers; the data comes from /api/admin-insights with the
+       admin key (the same one admin.html keeps on this device). -->
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0b1210; --card: #121c19; --card-2: #16221e; --raise: #1c2a26;
+      --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.15);
+      --grid: #24312c; --axis: #3b4a44;
+      --text: #eef3f0; --muted: #a6b5ae; --faint: #7d8f87;
+      --s1: #34b391; --s2: #c08f33; --s3: #6a8ff0; --s4: #d9647a;
+      --s1-track: #1d3a31;
+      --deemph: #405049; --spark: #66796f;
+      --gold: #d6b25e; --gold-2: #f0d38a;
+      --up: #63d46e; --down: #ff9191;
+      --radius: 18px;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --tabbar: 64px;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; background: var(--page); color: var(--text); min-height: 100vh; overflow-x: hidden;
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding-bottom: calc(var(--tabbar) + var(--safe-b) + 16px);
+    }
+    body::before {
+      content: ""; position: fixed; inset: 0 0 auto 0; height: 460px; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 70% 90% at 10% -20%, rgba(52,179,145,.20), transparent 60%),
+        radial-gradient(ellipse 60% 80% at 100% -30%, rgba(214,178,94,.13), transparent 60%);
+    }
+    a { color: var(--gold-2); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; border-radius: 10px; }
+    .sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .skip { position: absolute; left: 12px; top: -60px; background: var(--gold); color: #111; padding: 10px 14px; border-radius: 10px; z-index: 100; font-weight: 700; }
+    .skip:focus { top: 12px; }
+    [hidden] { display: none !important; }
+
+    /* ── Top bar ─────────────────────────────────────────────── */
+    .top {
+      position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+      background: rgba(11,18,16,.97);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; text-decoration: none; color: inherit; }
+    .mono {
+      width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center;
+      font-weight: 800; font-size: 13px; letter-spacing: .02em; color: #1a1306;
+      background: linear-gradient(140deg, #f3dc9a, #c9a14a 55%, #a8812f);
+      box-shadow: 0 6px 18px rgba(201,161,74,.28), inset 0 1px 0 rgba(255,255,255,.5);
+    }
+    .brand-text { min-width: 0; }
+    .brand strong { display: block; font-size: 15px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 359px) { .top-actions .icon-btn span { display: none; } }
+    .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      min-width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; text-decoration: none; color: var(--text);
+      font-size: 14px; font-weight: 600;
+    }
+    .icon-btn:hover { background: var(--raise); }
+    .icon-btn svg { width: 18px; height: 18px; }
+    .icon-btn.spin svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .updated { font-size: 12px; color: var(--faint); white-space: nowrap; }
+    .phone-only { display: none; }
+    @media (max-width: 599px) {
+      .updated { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .wide-only { display: none; }
+      .phone-only { display: inline; }
+    }
+
+    /* Tabs: a bar along the bottom on phones, in the top bar on wider screens */
+    .tabs {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex;
+      padding: 6px 8px calc(6px + var(--safe-b)); gap: 4px;
+      background: rgba(14,22,19,.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--line);
+    }
+    .tab {
+      flex: 1; min-height: 52px; border: 0; background: transparent; color: var(--muted); border-radius: 14px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600;
+    }
+    .tab svg { width: 22px; height: 22px; }
+    .tab[aria-selected="true"] { color: var(--text); background: rgba(214,178,94,.12); }
+    .tab[aria-selected="true"] svg { color: var(--gold-2); }
+
+    /* ── Range bar ───────────────────────────────────────────── */
+    .rangebar { position: relative; z-index: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 14px 16px 4px; max-width: 1200px; margin: 0 auto; }
+    .range-btn {
+      min-height: 44px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card);
+      padding: 0 16px 0 14px; display: inline-flex; align-items: center; gap: 8px; font-weight: 650;
+    }
+    .range-btn:hover { background: var(--raise); }
+    .range-btn svg { width: 16px; height: 16px; color: var(--gold-2); }
+    .range-note { color: var(--muted); font-size: 13px; }
+    .chip-status {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted);
+      padding: 6px 12px; border-radius: 999px; background: rgba(52,179,145,.1); border: 1px solid rgba(52,179,145,.25);
+    }
+    .chip-status.warn { background: rgba(255,145,145,.08); border-color: rgba(255,145,145,.3); }
+    .dot-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(52,179,145,.3); border-top-color: var(--s1); animation: spin .9s linear infinite; }
+
+    /* ── Layout ──────────────────────────────────────────────── */
+    main { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 8px 16px 24px; }
+    .view { animation: fade .25s ease both; }
+    @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.025), transparent 40%), var(--card);
+      border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; min-width: 0;
+      box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 12px 30px rgba(0,0,0,.25);
+    }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .card h2 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: .005em; }
+    .card .hint { color: var(--muted); font-size: 13px; margin: 2px 0 0; }
+    .ghost-btn {
+      border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; white-space: nowrap;
+    }
+    .ghost-btn:hover { color: var(--text); border-color: var(--line-2); }
+    .ghost-btn[aria-pressed="true"], .ghost-btn[aria-expanded="true"] { color: var(--text); background: var(--raise); }
+    .link-btn { border: 0; background: none; color: var(--gold-2); padding: 8px 0; font-weight: 650; min-height: 44px; text-align: left; }
+
+    /* Hero */
+    .hero { padding: 20px 18px 14px; }
+    .hero-label { color: var(--muted); font-size: 14px; font-weight: 600; }
+    .hero-value { font-size: clamp(44px, 12vw, 60px); font-weight: 750; letter-spacing: -.025em; line-height: 1.05; margin: 4px 0 6px; }
+    .hero-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 14px; }
+    .delta { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.05); }
+    .delta.up { color: var(--up); background: rgba(99,212,110,.1); }
+    .delta.down { color: var(--down); background: rgba(255,145,145,.08); }
+    .delta.flat { color: var(--muted); }
+    .chart-wrap { position: relative; margin-top: 14px; }
+    .chart-wrap svg { display: block; width: 100%; overflow: visible; }
+    .chart-wrap:focus-visible { outline-offset: 4px; }
+    .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--faint); font-size: 12px; }
+
+    /* KPI tiles */
+    .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .kpi { padding: 14px 14px 12px; }
+    .kpi-label { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .kpi-value { font-size: 26px; font-weight: 750; letter-spacing: -.015em; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    svg.col-chart { touch-action: pan-y; }
+    .kpi-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; min-width: 0; }
+    .kpi-sub { color: var(--faint); font-size: 12px; }
+    .spark { width: 72px; height: 24px; flex: 0 1 72px; min-width: 0; }
+
+    /* Ranked bars */
+    .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+    .rank-row {
+      width: 100%; border: 0; background: transparent; text-align: left; border-radius: 12px; padding: 8px 8px 9px; display: grid; gap: 6px; color: var(--text);
+    }
+    button.rank-row:hover { background: rgba(255,255,255,.035); }
+    .rank-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+    .rank-name { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-sub { color: var(--faint); font-size: 12px; white-space: nowrap; }
+    .rank-line { display: flex; align-items: center; gap: 8px; }
+    .rank-fill { height: 10px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; width: calc((100% - 86px) * var(--f, 0)); flex: none; }
+    .rank-fill.muted { background: var(--deemph); }
+    .rank-val { font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    /* Segmented bar */
+    .seg { display: flex; gap: 2px; height: 28px; margin: 4px 0 12px; }
+    .seg-part { border-radius: 4px; display: flex; align-items: center; padding: 0 8px; font-size: 12px; font-weight: 700; color: #fff; min-width: 0; overflow: hidden; white-space: nowrap; }
+    .seg.thin { height: 8px; margin: 8px 0; }
+    .seg.thin .seg-part { padding: 0; border-radius: 999px; }
+    .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .legend li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+    .legend .lg-name { flex: 1; min-width: 0; }
+    .legend .lg-val { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* Meter */
+    .meter { height: 10px; background: var(--s1-track); border-radius: 999px; overflow: hidden; margin: 10px 0 8px; }
+    .meter > span { display: block; height: 100%; background: var(--s1); border-radius: 999px; }
+    .big-num { font-size: 32px; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+    .muted { color: var(--muted); }
+    .faint { color: var(--faint); }
+    .small { font-size: 13px; }
+    .stack > * + * { margin-top: 10px; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .stat-mini .k { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .stat-mini .v { font-size: 20px; font-weight: 750; letter-spacing: -.01em; }
+
+    /* Lists of people / sales */
+    .list { list-style: none; margin: 0; padding: 0; }
+    .row-btn {
+      width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 60px; border: 0; background: transparent; text-align: left; border-radius: 14px; color: var(--text);
+    }
+    .row-btn:hover { background: rgba(255,255,255,.035); }
+    .list li + li { border-top: 1px solid var(--line); }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 750; font-size: 14px; color: var(--text);
+      background: var(--av, #2a3a35); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+    }
+    .avatar.lg { width: 64px; height: 64px; font-size: 22px; }
+    .row-main { flex: 1; min-width: 0; }
+    .row-title { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-sub { color: var(--faint); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-end { text-align: right; flex: none; }
+    .row-amt { font-weight: 750; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); white-space: nowrap; }
+    .badge.gold { background: rgba(214,178,94,.14); color: var(--gold-2); }
+    .badge.teal { background: rgba(52,179,145,.14); color: #7fe0c2; }
+    .badge.blue { background: rgba(106,143,240,.14); color: #b3c5ff; }
+    .badge.red { background: rgba(255,145,145,.1); color: var(--down); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Products */
+    .prod-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+    .prod {
+      width: 100%; text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: var(--radius); padding: 16px; color: var(--text);
+      display: grid; gap: 10px;
+    }
+    .prod:hover { border-color: var(--line-2); background: var(--card-2); }
+    .prod-top { display: flex; align-items: center; gap: 12px; }
+    .prod-emoji { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: var(--raise); flex: none; }
+    .prod-name { font-weight: 700; font-size: 16px; }
+    .prod-meta { color: var(--faint); font-size: 13px; }
+    .prod-money { margin-left: auto; text-align: right; }
+    .prod-money b { display: block; font-size: 18px; letter-spacing: -.01em; }
+    .prod-money span { color: var(--muted); font-size: 12px; }
+
+    /* Controls */
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+    .search {
+      flex: 1 1 240px; min-width: 0; width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--card); padding: 0 14px 0 42px; font-size: 16px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6b5ae' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: 14px center; background-size: 18px;
+    }
+    .search::placeholder { color: var(--faint); }
+    .select { min-height: 44px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--card); padding: 0 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip { min-height: 40px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    .chip[aria-pressed="true"] { background: var(--text); color: #0b1210; border-color: var(--text); }
+    .summary-line { color: var(--muted); font-size: 14px; margin: 12px 2px 0; }
+
+    /* Tables (the "Table" view of each chart) */
+    .tbl-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,.02); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:last-child td { border-bottom: 0; }
+    td.wrap { white-space: normal; min-width: 110px; }
+    .ev-list { list-style: none; margin: 4px 0 0; padding: 0; }
+    .ev-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .ev-list li:first-child { border-top: 0; }
+    .ev-list b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+
+    /* Tooltip */
+    .tip {
+      position: fixed; z-index: 80; pointer-events: none; background: #0e1714; border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 12px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.45); font-size: 13px; min-width: 120px; max-width: 240px;
+    }
+    .tip b { display: block; font-size: 16px; }
+    .tip .tip-key { display: inline-block; width: 12px; height: 2px; border-radius: 2px; background: var(--s1); vertical-align: middle; margin-right: 6px; }
+    .tip span { color: var(--muted); }
+
+    /* Sheets (dialogs) */
+    .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 60; animation: fadein .2s ease; }
+    @keyframes fadein { from { opacity: 0; } }
+    .sheet {
+      position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; max-height: 92vh; max-height: 92dvh; display: flex; flex-direction: column;
+      background: #101916; border: 1px solid var(--line-2); border-bottom: 0; border-radius: 22px 22px 0 0;
+      box-shadow: 0 -20px 60px rgba(0,0,0,.5); animation: up .28s cubic-bezier(.2,.8,.2,1);
+    }
+    @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+    .sheet-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--line); }
+    .sheet-head h2 { flex: 1; margin: 0; font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sheet-grab { width: 40px; height: 5px; border-radius: 99px; background: var(--line-2); margin: 8px auto 0; }
+    .sheet-body { overflow-y: auto; padding: 16px 16px calc(24px + var(--safe-b)); overscroll-behavior: contain; }
+    .presets { list-style: none; margin: 0; padding: 0; }
+    .preset { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border: 0; background: transparent; border-radius: 12px; font-size: 16px; color: var(--text); }
+    .preset:hover { background: rgba(255,255,255,.04); }
+    .preset svg { width: 18px; height: 18px; color: var(--gold-2); }
+    .custom { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 14px; }
+    .custom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .custom label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+    .custom input { min-height: 46px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--card); padding: 0 10px; color-scheme: dark; width: 100%; }
+    .primary-btn { min-height: 48px; border-radius: 14px; border: 0; background: linear-gradient(140deg, #f0d38a, #c9a14a); color: #1a1306; font-weight: 800; padding: 0 18px; width: 100%; margin-top: 12px; }
+    .contact { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+    .contact a { flex: 1 1 auto; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--card); color: var(--text); text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; white-space: nowrap; }
+    .contact a:hover { background: var(--raise); }
+    .contact svg { width: 18px; height: 18px; color: var(--gold-2); }
+    .profile-head { display: flex; align-items: center; gap: 14px; }
+    .profile-head .row-title { font-size: 20px; white-space: normal; overflow-wrap: anywhere; }
+    .order-meta .badge { white-space: normal; }
+    .forget { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .forget p { margin: 0 0 10px; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+    .forget-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .forget-actions button { min-height: 48px; border-radius: 14px; padding: 0 16px; font-weight: 700; flex: 1 1 auto; }
+    .forget-actions button[aria-disabled="true"] { opacity: .6; }
+    .danger-btn { border: 1px solid rgba(255,145,145,.4); background: rgba(255,145,145,.12); color: #ffd0d0; }
+    .plain-btn { border: 1px solid var(--line-2); background: var(--card); color: var(--text); }
+    .stats4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+    .stat-box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+    .stat-box .k { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .stat-box .v { font-size: 20px; font-weight: 750; letter-spacing: -.01em; margin-top: 2px; }
+    .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); font-weight: 700; margin: 20px 0 8px; }
+    .order-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+    .order-card + .order-card { margin-top: 10px; }
+    .order-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+    .order-items { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+    .order-items li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+    .order-items .it-name { flex: 1 1 160px; min-width: 0; }
+    .order-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .admin-link { font-size: 13px; font-weight: 650; text-decoration: none; padding: 6px 0; }
+    .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .opt-chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+    .opt-chip b { color: var(--gold-2); margin-left: 4px; }
+
+    /* States */
+    .gate { max-width: 420px; margin: 8vh auto 0; text-align: center; }
+    .gate .mono { width: 56px; height: 56px; font-size: 18px; margin: 0 auto 14px; border-radius: 16px; }
+    .gate input { width: 100%; min-height: 50px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--card); padding: 0 14px; font-size: 16px; margin-top: 16px; }
+    .gate .err { color: var(--down); min-height: 20px; margin-top: 10px; font-size: 14px; }
+    .empty { text-align: center; padding: 28px 12px; color: var(--muted); }
+    .empty .e-emoji { font-size: 32px; display: block; margin-bottom: 6px; }
+    .skel { background: linear-gradient(90deg, var(--card) 0%, var(--card-2) 50%, var(--card) 100%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; border-radius: var(--radius); border: 1px solid var(--line); }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    .banner { margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,145,145,.35); background: rgba(255,145,145,.07); display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+    .foot-note { color: var(--faint); font-size: 12.5px; margin: 22px 4px 0; line-height: 1.55; }
+    .foot-note button { border: 0; background: none; color: var(--gold-2); padding: 0; font-size: inherit; text-decoration: underline; }
+    .loading-dim { opacity: .55; transition: opacity .2s; }
+
+    @media (min-width: 640px) {
+      .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .stats4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .prod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 900px) {
+      body { padding-bottom: 24px; }
+      .top { padding: 12px 24px; background: rgba(11,18,16,.78); backdrop-filter: saturate(140%) blur(14px); -webkit-backdrop-filter: saturate(140%) blur(14px); }
+      .tabs {
+        position: static; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-left: 24px; backdrop-filter: none; -webkit-backdrop-filter: none;
+      }
+      .tab { flex: none; flex-direction: row; min-height: 40px; padding: 0 16px; font-size: 14px; gap: 8px; border-radius: 999px; }
+      .tab svg { width: 18px; height: 18px; }
+      .rangebar, main { padding-left: 24px; padding-right: 24px; }
+      .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .prod-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .sheet { left: auto; top: 0; bottom: 0; width: min(520px, 100vw); max-height: none; border-radius: 22px 0 0 22px; border-bottom: 1px solid var(--line-2); animation: side .28s cubic-bezier(.2,.8,.2,1); }
+      .sheet-grab { display: none; }
+      @keyframes side { from { transform: translateX(40px); opacity: 0; } }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+    }
+    @media (forced-colors: active) {
+      .rank-fill, .seg-part, .meter > span { forced-color-adjust: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <a class="brand" href="/dashboard.html" aria-label="Magnetic Memories dashboard, home">
+      <span class="mono" aria-hidden="true">MM</span>
+      <span class="brand-text"><strong>Magnetic Memories</strong><span class="brand-sub"><span class="wide-only">Dashboard</span><span class="phone-only" id="updated-sm" aria-hidden="true">Dashboard</span></span></span>
+    </a>
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections" id="tabs" hidden>
+      <button class="tab" role="tab" id="tab-overview" aria-controls="view-overview" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Overview</button>
+      <button class="tab" role="tab" id="tab-products" aria-controls="view-products" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Products</button>
+      <button class="tab" role="tab" id="tab-customers" aria-controls="view-customers" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>Customers</button>
+    </nav>
+    <div class="top-actions">
+      <span class="updated" id="updated" aria-live="polite"></span>
+      <button class="icon-btn" id="refresh" type="button" aria-label="Refresh" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <a class="icon-btn" href="/admin.html" aria-label="Back to orders in admin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Orders</span>
+      </a>
+    </div>
+  </header>
+
+  <div class="rangebar" id="rangebar" hidden>
+    <button class="range-btn" id="range-btn" type="button" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <span id="range-label">Last 30 days</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <span class="range-note" id="range-note"></span>
+    <span class="chip-status" id="sync-chip" aria-hidden="true" hidden></span>
+  </div>
+  <div class="sr" id="announcer" role="status" aria-live="polite"></div>
+
+  <main id="main" tabindex="-1">
+    <section id="gate" class="gate" hidden aria-labelledby="gate-title">
+      <span class="mono" aria-hidden="true">MM</span>
+      <h1 id="gate-title" style="font-size:22px; margin:0;">Your shop at a glance</h1>
+      <p class="muted" style="margin:6px 0 0;">Enter your admin key to see sales and customers.</p>
+      <form id="gate-form">
+        <label class="sr" for="gate-key">Admin key</label>
+        <input id="gate-key" type="password" autocomplete="current-password" placeholder="Admin key" required />
+        <button class="primary-btn" type="submit">Unlock</button>
+        <div class="err" id="gate-err" role="alert"></div>
+      </form>
+    </section>
+
+    <div id="loading" hidden aria-live="polite">
+      <span class="sr">Loading your sales…</span>
+      <div class="skel" style="height:300px; margin-top:14px;"></div>
+      <div class="kpis"><div class="skel" style="height:104px"></div><div class="skel" style="height:104px"></div><div class="skel" style="height:104px"></div><div class="skel" style="height:104px"></div></div>
+      <div class="grid two"><div class="skel" style="height:260px"></div><div class="skel" style="height:260px"></div></div>
+    </div>
+
+    <div id="error" class="banner" hidden role="alert">
+      <span id="error-text">Couldn't load the dashboard.</span>
+      <button class="ghost-btn" id="error-retry" type="button">Try again</button>
+    </div>
+
+    <section id="view-overview" class="view" role="tabpanel" aria-labelledby="tab-overview" hidden></section>
+    <section id="view-products" class="view" role="tabpanel" aria-labelledby="tab-products" hidden></section>
+    <section id="view-customers" class="view" role="tabpanel" aria-labelledby="tab-customers" hidden></section>
+  </main>
+
+  <div class="tip" id="tip" hidden></div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ── Constants ────────────────────────────────────────────────────────────
+    const TZ = 'Europe/Gibraltar';
+    const KEY_STORE = 'mm_admin_key';      // shared with admin.html
+    const PREF_STORE = 'mm_dash_prefs';
+    const CATS = {
+      photo_magnets: { name: 'Photo magnets', unit: ['magnet', 'magnets'], emoji: '🧲' },
+      large_magnets: { name: 'Large magnets', unit: ['magnet', 'magnets'], emoji: '🖼️' },
+      frames: { name: 'Frames', unit: ['frame', 'frames'], emoji: '🪞' },
+      keyrings: { name: 'Double-sided keyrings', unit: ['keyring', 'keyrings'], emoji: '🔑' },
+      bundle: { name: 'Openers & mirrors', unit: ['piece', 'pieces'], emoji: '🍾' },
+      voucher: { name: 'Gift vouchers', unit: ['voucher', 'vouchers'], emoji: '🎁' },
+      ornaments: { name: 'Colour-in ornaments', unit: ['ornament', 'ornaments'], emoji: '🎨' },
+      santa_letters: { name: 'Letters from Santa', unit: ['letter', 'letters'], emoji: '🎅' },
+      bauble_cards: { name: 'Photo bauble cards', unit: ['card', 'cards'], emoji: '🎄' },
+      magnet_cards: { name: 'Christmas magnet cards', unit: ['card', 'cards'], emoji: '💌' },
+      colour_wipe: { name: 'Colour & Wipe sets', unit: ['set', 'sets'], emoji: '🖍️' },
+      snap_in: { name: 'Snap-in magnets', unit: ['magnet', 'magnets'], emoji: '⭐' },
+      valentines: { name: "Valentine's boxes", unit: ['magnet', 'magnets'], emoji: '💝' },
+      mothers_day: { name: "Mother's Day gifts", unit: ['gift', 'gifts'], emoji: '💐' },
+      heart_buddy: { name: 'Heart Buddies', unit: ['buddy', 'buddies'], emoji: '❤️' },
+      bingo: { name: 'Bingo specials', unit: ['magnet', 'magnets'], emoji: '🎱' },
+      event_extras: { name: 'Event extras', unit: ['magnet', 'magnets'], emoji: '🎪' },
+      other: { name: 'Other', unit: ['item', 'items'], emoji: '📦' },
+    };
+    const cat = (k) => CATS[k] || CATS.other;
+    const DELIVERY = {
+      collect: { name: 'Collection', color: 'var(--s1)' },
+      local: { name: 'Gibraltar delivery', color: 'var(--s2)' },
+      uk: { name: 'UK post', color: 'var(--s3)' },
+    };
+    const STATUS = {
+      paid: { name: 'Paid', cls: 'gold' }, printing: { name: 'Being made', cls: 'blue' },
+      shipped: { name: 'Shipped', cls: 'blue' }, completed: { name: 'Completed', cls: 'teal' },
+    };
+    const PRESETS = [
+      ['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['90d', 'Last 90 days'],
+      ['month', 'This month'], ['lastmonth', 'Last month'], ['year', 'This year'], ['all', 'All time'],
+    ];
+    const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const WEEKDAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const ICON = {
+      check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+      close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+      back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+      mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+      phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+      chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12Z"/></svg>',
+      download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+    };
+
+    // ── Small helpers ────────────────────────────────────────────────────────
+    const $ = (id) => document.getElementById(id);
+    function h(tag, props, ...kids) {
+      const el = document.createElement(tag);
+      if (props) {
+        for (const [k, v] of Object.entries(props)) {
+          if (v === null || v === undefined || v === false) continue;
+          if (k === 'class') el.className = v;
+          else if (k === 'text') el.textContent = v;
+          else if (k === 'html') el.innerHTML = v; // constant icon markup only, never data
+          else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+          else el.setAttribute(k, v === true ? '' : String(v));
+        }
+      }
+      for (const kid of kids.flat(Infinity)) {
+        if (kid === null || kid === undefined || kid === false) continue;
+        el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+      }
+      return el;
+    }
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    function sv(tag, attrs, ...kids) {
+      const el = document.createElementNS(SVGNS, tag);
+      for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) el.setAttribute(k, String(v));
+      for (const kid of kids.flat()) if (kid) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+      return el;
+    }
+    const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+    const gbp0 = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+    const num = new Intl.NumberFormat('en-GB');
+    const money = (p) => gbp.format((p || 0) / 100);
+    const moneyRound = (p) => (Math.abs(p) >= 100000 ? gbp0.format(Math.round(p / 100)) : money(p));
+    function moneyAxis(p) {
+      const v = p / 100;
+      if (v >= 1000) return '£' + (v / 1000).toFixed(v % 1000 === 0 ? 0 : 1) + 'k';
+      return '£' + num.format(Math.round(v));
+    }
+    const plural = (n, unit) => `${num.format(n)} ${n === 1 ? unit[0] : unit[1]}`;
+    const pctText = (x) => `${Math.round(x * 100)}%`;
+    function initials(name, email) {
+      const src = (name || '').trim() || (email || '').split('@')[0].replace(/[._-]+/g, ' ');
+      const parts = src.split(/\s+/).filter(Boolean);
+      const s = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || '?').slice(0, 2);
+      return s.toUpperCase();
+    }
+    function displayName(c) {
+      if (c.name) return c.name;
+      const local = (c.email || '').split('@')[0];
+      return local || 'Customer';
+    }
+    const AV = ['rgba(52,179,145,.28)', 'rgba(192,143,51,.3)', 'rgba(106,143,240,.3)', 'rgba(217,100,122,.28)'];
+    function avatarColor(seed) {
+      let x = 0;
+      for (let i = 0; i < seed.length; i++) x = (x * 31 + seed.charCodeAt(i)) >>> 0;
+      return AV[x % AV.length];
+    }
+    function avatar(c, big) {
+      const el = h('span', { class: 'avatar' + (big ? ' lg' : ''), 'aria-hidden': 'true' }, initials(c.name, c.email));
+      el.style.setProperty('--av', avatarColor(c.email || c.name || '?'));
+      return el;
+    }
+
+    // Dates, all in Gibraltar time. A "day" is 'YYYY-MM-DD'; sums on days use UTC dates.
+    const partsFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' });
+    function tzParts(d) {
+      const p = {};
+      for (const x of partsFmt.formatToParts(d)) p[x.type] = x.value;
+      return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, wd: Math.max(0, WEEKDAYS.indexOf(p.weekday)) };
+    }
+    const todayKey = () => tzParts(new Date()).day;
+    const dayMs = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
+    const keyOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const addDays = (k, n) => keyOf(dayMs(k) + n * 86400000);
+    const daysBetween = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 86400000);
+    const monthStart = (k) => k.slice(0, 8) + '01';
+    function addMonths(k, n) {
+      const d = new Date(dayMs(k)); const day = d.getUTCDate();
+      const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1));
+      const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+      t.setUTCDate(Math.min(day, last));
+      return keyOf(t.getTime());
+    }
+    const monthEnd = (k) => addDays(addMonths(monthStart(k), 1), -1);
+    function mondayOf(k) { const wd = (new Date(dayMs(k)).getUTCDay() + 6) % 7; return addDays(k, -wd); }
+    function dayLabel(k, withYear) {
+      const d = new Date(dayMs(k));
+      return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${withYear ? ' ' + d.getUTCFullYear() : ''}`;
+    }
+    const dateTimeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const dateFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' });
+    const monthYearFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, month: 'long', year: 'numeric' });
+    function ago(iso) {
+      const days = daysBetween(tzParts(new Date(iso)).day, todayKey());
+      if (days <= 0) return 'today';
+      if (days === 1) return 'yesterday';
+      if (days < 7) return `${days} days ago`;
+      if (days < 31) { const w = Math.round(days / 7); return w === 1 ? 'a week ago' : `${w} weeks ago`; }
+      if (days < 365) { const m = Math.round(days / 30.4); return m === 1 ? 'a month ago' : `${m} months ago`; }
+      const y = Math.round(days / 365); return y === 1 ? 'a year ago' : `${y} years ago`;
+    }
+
+    // ── State ────────────────────────────────────────────────────────────────
+    let adminKey = null;
+    let data = null;          // from the API, prepared
+    let customers = [];       // all-time profiles
+    let customerByEmail = new Map();
+    let loadedAt = 0;
+    let tab = 'overview';
+    let prefs = { range: '30d', from: null, to: null, productSort: 'money', custSort: 'spent', custSeg: 'all' };
+    try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_STORE) || '{}')); } catch {}
+    const savePrefs = () => { try { localStorage.setItem(PREF_STORE, JSON.stringify(prefs)); } catch {} };
+    let custQuery = '';
+    let custShown = 30;
+    let syncing = false;
+
+    // ── Range ────────────────────────────────────────────────────────────────
+    function firstDay() {
+      const s = data && data.sales.length ? data.sales[data.sales.length - 1].day : todayKey();
+      return s < todayKey() ? s : todayKey();
+    }
+    function resolveRange() {
+      const t = todayKey();
+      let from, to = t, prev = null, label, compare = '';
+      const back = (n) => { from = addDays(t, -(n - 1)); prev = { from: addDays(from, -n), to: addDays(from, -1) }; };
+      switch (prefs.range) {
+        case 'today': from = t; prev = { from: addDays(t, -1), to: addDays(t, -1) }; label = 'Today'; compare = 'vs yesterday'; break;
+        case '7d': back(7); label = 'Last 7 days'; compare = 'vs the 7 days before'; break;
+        case '90d': back(90); label = 'Last 90 days'; compare = 'vs the 90 days before'; break;
+        case 'month': {
+          from = monthStart(t); const n = daysBetween(from, t);
+          const pf = addMonths(from, -1); prev = { from: pf, to: [addDays(pf, n), monthEnd(pf)].sort()[0] };
+          label = monthYearFmt.format(new Date(dayMs(t) + 43200000)); compare = 'vs the same days last month'; break;
+        }
+        case 'lastmonth': {
+          from = addMonths(monthStart(t), -1); to = monthEnd(from);
+          const pf = addMonths(from, -1); prev = { from: pf, to: monthEnd(pf) };
+          label = monthYearFmt.format(new Date(dayMs(from) + 43200000)); compare = 'vs the month before'; break;
+        }
+        case 'year': {
+          from = t.slice(0, 4) + '-01-01';
+          const py = String(+t.slice(0, 4) - 1);
+          prev = { from: py + '-01-01', to: py + t.slice(4) };
+          if (prev.to.endsWith('02-29')) prev.to = py + '-02-28';
+          label = 'This year'; compare = `vs the same days in ${py}`; break;
+        }
+        case 'all': from = firstDay(); label = 'All time'; break;
+        case 'custom': {
+          from = prefs.from || addDays(t, -29); to = prefs.to || t;
+          if (from > to) [from, to] = [to, from];
+          const n = daysBetween(from, to) + 1;
+          prev = { from: addDays(from, -n), to: addDays(from, -1) };
+          label = from === to ? dayLabel(from, true) : `${dayLabel(from, from.slice(0, 4) !== to.slice(0, 4))} – ${dayLabel(to, true)}`;
+          compare = `vs the ${n === 1 ? 'day' : n + ' days'} before`; break;
+        }
+        default: back(30); label = 'Last 30 days'; compare = 'vs the 30 days before';
+      }
+      return { from, to, prev, label, compare };
+    }
+    const inSpan = (day, r) => day >= r.from && day <= r.to;
+
+    // Buckets for the time chart: days up to a month, weeks up to ~6 months, then months
+    function makeBuckets(r) {
+      const span = daysBetween(r.from, r.to) + 1;
+      const unit = span <= 31 ? 'day' : span <= 190 ? 'week' : 'month';
+      const keyFn = unit === 'day' ? (k) => k : unit === 'week' ? mondayOf : (k) => k.slice(0, 7);
+      const list = []; const index = new Map();
+      let k = r.from;
+      while (k <= r.to) {
+        const b = keyFn(k);
+        if (!index.has(b)) { index.set(b, list.length); list.push({ key: b, start: k, value: 0, count: 0 }); }
+        k = unit === 'month' ? addMonths(monthStart(k), 1) : unit === 'week' ? addDays(mondayOf(k), 7) : addDays(k, 1);
+      }
+      const multiYear = r.from.slice(0, 4) !== r.to.slice(0, 4);
+      for (const b of list) {
+        if (unit === 'month') {
+          const d = new Date(dayMs(b.start));
+          b.label = MONTHS[d.getUTCMonth()] + (multiYear && (d.getUTCMonth() === 0 || b === list[0]) ? ' ' + d.getUTCFullYear() : '');
+          b.long = `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+        } else if (unit === 'week') {
+          b.label = dayLabel(b.start); b.long = `Week of ${dayLabel(b.key, true)}`;
+        } else {
+          b.label = dayLabel(b.key); b.long = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(dayMs(b.key)));
+        }
+      }
+      return { unit, list, at: (day) => index.get(keyFn(day)) };
+    }
+
+    // ── Data ─────────────────────────────────────────────────────────────────
+    // Whole pence split by weight; the parts add up exactly (largest remainders get the spares)
+    function share(amount, weights) {
+      if (!weights.length) return [];
+      const w = weights.map(x => (x > 0 ? x : 0));
+      let total = w.reduce((a, b) => a + b, 0);
+      if (total <= 0) { w.fill(1); total = w.length; }
+      const exact = w.map(x => (amount * x) / total);
+      const parts = exact.map(Math.floor);
+      let spare = amount - parts.reduce((a, b) => a + b, 0);
+      const order = exact.map((x, i) => [x - parts[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+      for (let k = 0; spare > 0; k = (k + 1) % order.length, spare--) parts[order[k][1]]++;
+      return parts;
+    }
+    function prepare(d) {
+      for (const s of d.sales) {
+        const p = tzParts(new Date(s.at));
+        s.day = p.day; s.hour = p.hour; s.wd = p.wd;
+        s.net = Math.max(0, s.total - s.refundP);
+        s.keep = s.total ? s.net / s.total : 0; // share kept after refunds
+        // What each item and the delivery kept after refunds, in pence that add up to s.net
+        const kept = s.refundP ? share(s.net, [...s.items.map(i => i.net), s.shipP]) : null;
+        s.items.forEach((it, i) => { it.kept = kept ? kept[i] : it.net; });
+        s.keptShip = kept ? kept[kept.length - 1] : s.shipP;
+        s.qty = s.items.reduce((a, i) => a + (i.cat === 'voucher' ? 0 : (i.qty || 0)), 0);
+      }
+      d.sales.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+      for (const u of d.unpaid) u.day = tzParts(new Date(u.at)).day;
+      for (const t of d.tickets) t.day = tzParts(new Date(t.at)).day;
+      d.eventName = new Map(d.events.map(e => [e.id, e.name]));
+      buildCustomers(d);
+      return d;
+    }
+
+    function buildCustomers(d) {
+      const map = new Map();
+      for (const s of d.sales) { // newest first
+        if (!s.email) continue;
+        let c = map.get(s.email);
+        if (!c) {
+          c = { email: s.email, name: '', phone: '', city: '', country: '', sales: [], total: 0, orders: 0, first: s.at, last: s.at, cats: new Map(), del: new Map(), voucherUsed: 0 };
+          map.set(s.email, c);
+        }
+        c.sales.push(s); c.orders++; c.total += s.net; c.first = s.at;
+        if (!c.name && s.name) c.name = s.name;
+        if (!c.phone && s.phone) c.phone = s.phone;
+        if (!c.city && s.city) c.city = s.city;
+        if (!c.country && s.country) c.country = s.country;
+        for (const k of new Set(s.items.map(i => i.cat))) c.cats.set(k, (c.cats.get(k) || 0) + 1);
+        if (s.del !== 'none') c.del.set(s.del, (c.del.get(s.del) || 0) + 1);
+        c.voucherUsed += s.voucherP;
+      }
+      for (const v of d.vouchers) {
+        const c = v.by && map.get(v.by);
+        if (!c) continue;
+        c.vBought = (c.vBought || 0) + 1; c.vLeft = (c.vLeft || 0) + v.balance;
+      }
+      customers = [...map.values()];
+      const ranked = [...customers].sort((a, b) => b.total - a.total);
+      const cut = ranked.length >= 10 ? ranked[Math.floor(ranked.length * 0.1) - 1].total : Infinity;
+      const t = todayKey();
+      for (const c of customers) {
+        c.top = c.total > 0 && c.total >= cut;
+        c.firstDay = tzParts(new Date(c.first)).day; c.lastDay = tzParts(new Date(c.last)).day;
+        c.isNew = daysBetween(c.firstDay, t) <= 30;
+        c.quiet = daysBetween(c.lastDay, t) > 90;
+        c.fav = [...c.cats.entries()].sort((a, b) => b[1] - a[1]);
+        c.prefDel = [...c.del.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+      }
+      customerByEmail = map;
+    }
+
+    // Everything the overview and products tabs need for one span of days
+    function summarise(r) {
+      const sales = data.sales.filter(s => inSpan(s.day, r));
+      const sum = { sales, money: 0, orders: sales.length, qty: 0, refunds: 0, delivery: 0, vouchersUsed: 0, emails: new Set(), products: new Map() };
+      for (const s of sales) {
+        sum.money += s.net; sum.qty += s.qty; sum.refunds += s.refundP; sum.delivery += s.keptShip;
+        sum.vouchersUsed += s.voucherP;
+        if (s.email) sum.emails.add(s.email);
+        const seen = new Set();
+        for (const it of s.items) {
+          let p = sum.products.get(it.cat);
+          if (!p) { p = { cat: it.cat, money: 0, orders: 0, qty: 0, packs: new Map(), opts: new Map(), sales: [] }; sum.products.set(it.cat, p); }
+          p.money += it.kept; p.qty += it.qty || 0;
+          if (!seen.has(it.cat)) { seen.add(it.cat); p.orders++; p.sales.push(s); }
+          if (it.pack) p.packs.set(it.pack, (p.packs.get(it.pack) || 0) + 1);
+          for (const o of it.opts || []) p.opts.set(o, (p.opts.get(o) || 0) + 1);
+        }
+      }
+      sum.avg = sum.orders ? Math.round(sum.money / sum.orders) : 0;
+      return sum;
+    }
+
+    // ── Loading ──────────────────────────────────────────────────────────────
+    async function api(method, query, body) {
+      const headers = { Authorization: `Bearer ${adminKey}` };
+      if (body) headers['Content-Type'] = 'application/json';
+      const res = await fetch('/api/admin-insights' + (query || ''), { method, headers, cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
+      if (res.status === 401) { const e = new Error('unauthorised'); e.code = 401; throw e; }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }
+
+    let loading = false, loadAfter = false;
+    async function load() {
+      if (!adminKey) return showGate();
+      if (loading || syncing) { loadAfter = true; return; }
+      loading = true;
+      $('refresh').setAttribute('aria-busy', 'true');
+      const first = !data;
+      $('gate').hidden = true;
+      $('error').hidden = true;
+      if (first) $('loading').hidden = false;
+      else document.querySelectorAll('.view').forEach(v => v.classList.add('loading-dim'));
+      $('refresh').classList.add('spin');
+      try {
+        const d = await api('GET');
+        setData(d);
+        if (d.stripe && d.stripe.backfilling) backfill();
+      } catch (err) {
+        if (err.code === 401) { adminKey = null; try { localStorage.removeItem(KEY_STORE); } catch {} showGate('That key didn’t work. Please try again.'); }
+        else { $('error-text').textContent = navigator.onLine ? 'Couldn’t load the dashboard just now.' : 'You’re offline.'; $('error').hidden = false; }
+      } finally {
+        loading = false;
+        $('refresh').removeAttribute('aria-busy');
+        if (loadAfter && !syncing) { loadAfter = false; setTimeout(load, 0); }
+        $('loading').hidden = true;
+        $('refresh').classList.remove('spin');
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('loading-dim'));
+      }
+    }
+
+    function setData(d) {
+      data = prepare(d);
+      loadedAt = Date.now();
+      $('tabs').hidden = false; $('rangebar').hidden = false; $('refresh').hidden = false;
+      for (const t of TABS) $('view-' + t).hidden = t !== tab;
+      stampUpdated();
+      const hadFocus = document.activeElement && document.activeElement !== document.body;
+      render();
+      // The focused button was redrawn away: carry on from the current tab
+      if (hadFocus && !sheetEls && (!document.activeElement || document.activeElement === document.body)) { const t = $('tab-' + tab); if (t && t.offsetParent) t.focus(); }
+    }
+
+    let statusTimer = null;
+    function setStatus(text, opts = {}) {
+      const chip = $('sync-chip');
+      clearTimeout(statusTimer);
+      if (!text) { chip.hidden = true; return; }
+      chip.className = 'chip-status' + (opts.warn ? ' warn' : '');
+      chip.replaceChildren(...(opts.spin ? [h('span', { class: 'dot-spin', 'aria-hidden': 'true' })] : []), text);
+      chip.hidden = false;
+      if (!opts.quiet) $('announcer').textContent = text;
+      if (opts.hideAfter) statusTimer = setTimeout(() => { chip.hidden = true; }, opts.hideAfter);
+    }
+
+    // First time only: bring in older sales from Stripe, a few pages per request
+    async function backfill() {
+      if (syncing) return;
+      syncing = true;
+      setStatus('Bringing in your older sales from Stripe…', { spin: true });
+      try {
+        for (let i = 0; i < 80; i++) {
+          if (i) await new Promise(res => setTimeout(res, 1200)); // KV saves one key once a second at most
+          const r = await api('POST', '?step=stripe');
+          if (r.more) {
+            setStatus(`Bringing in older sales from Stripe… ${num.format(r.found || 0)} so far`, { spin: true, quiet: true });
+            continue;
+          }
+          const keepSheet = !!sheetEls;
+          if (!keepSheet) setData(r);
+          if (r.error || (r.stripe && !r.stripe.ok)) {
+            setStatus('Some older sales from Stripe aren’t in yet. It’ll carry on next time you open this.', { warn: true });
+            return;
+          }
+          setStatus(keepSheet ? '✓ Full sales history loaded. Refresh to see it.' : '✓ Full sales history loaded', { hideAfter: 5000 });
+          return;
+        }
+        setStatus('');
+      } catch (err) {
+        setStatus('Couldn’t reach Stripe for older sales. It’ll try again next time.', { warn: true });
+      } finally {
+        syncing = false;
+        if (loadAfter) { loadAfter = false; load(); }
+      }
+    }
+
+    function stampUpdated() {
+      if (!loadedAt) return;
+      const mins = Math.round((Date.now() - loadedAt) / 60000);
+      $('updated').textContent = $('updated-sm').textContent = mins < 1 ? 'Updated just now' : mins < 60 ? `Updated ${mins} min ago`
+        : `Updated at ${new Date(loadedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Gibraltar' })}`;
+    }
+    setInterval(stampUpdated, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && adminKey && data && !sheetEls && Date.now() - loadedAt > 5 * 60000) load();
+    });
+
+    function showGate(msg) {
+      ['loading', 'error', 'tabs', 'rangebar', 'refresh'].forEach(id => { $(id).hidden = true; });
+      document.querySelectorAll('.view').forEach(v => { v.hidden = true; });
+      $('gate').hidden = false;
+      $('gate-err').textContent = msg || '';
+      $('gate-key').value = '';
+      $('gate-key').focus();
+    }
+    $('gate-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = $('gate-key').value.trim();
+      if (!v) return;
+      adminKey = v;
+      try { localStorage.setItem(KEY_STORE, v); } catch {}
+      load();
+    });
+    $('error-retry').addEventListener('click', load);
+    $('refresh').addEventListener('click', load);
+
+    // ── Tabs ─────────────────────────────────────────────────────────────────
+    const TABS = ['overview', 'products', 'customers'];
+    function setTab(name, focus) {
+      tab = name;
+      for (const t of TABS) {
+        const b = $('tab-' + t);
+        b.setAttribute('aria-selected', t === name ? 'true' : 'false');
+        b.tabIndex = t === name ? 0 : -1;
+        $('view-' + t).hidden = t !== name;
+      }
+      if (focus) $('tab-' + name).focus();
+      // The customer list is all-time, so the range picker isn't needed there
+      $('range-btn').hidden = name === 'customers';
+      $('range-note').hidden = name === 'customers';
+      render();
+      window.scrollTo({ top: 0 });
+      try { history.replaceState(null, '', '#' + name); } catch {}
+    }
+    for (const t of TABS) $('tab-' + t).addEventListener('click', () => setTab(t));
+    $('tabs').addEventListener('keydown', (e) => {
+      const i = TABS.indexOf(tab);
+      if (e.key === 'ArrowRight') { e.preventDefault(); setTab(TABS[(i + 1) % 3], true); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setTab(TABS[(i + 2) % 3], true); }
+      else if (e.key === 'Home') { e.preventDefault(); setTab('overview', true); }
+      else if (e.key === 'End') { e.preventDefault(); setTab('customers', true); }
+    });
+
+    function render() {
+      if (!data) return;
+      hideTip();
+      const r = resolveRange();
+      $('range-label').textContent = r.label;
+      $('range-note').textContent = r.prev ? r.compare : '';
+      if (tab === 'overview') renderOverview(r);
+      else if (tab === 'products') renderProducts(r);
+      else renderCustomers();
+    }
+    let resizeTimer = null;
+    let lastWidth = window.innerWidth;
+    window.addEventListener('resize', () => {
+      if (Math.abs(window.innerWidth - lastWidth) < 2) return; // phone toolbars hiding: not a real resize
+      lastWidth = window.innerWidth;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (data && !document.querySelector('.sheet')) render(); }, 150);
+    });
+
+    // ── Charts ───────────────────────────────────────────────────────────────
+    const tip = $('tip');
+    function showTip(rect, value, label, sub) {
+      tip.replaceChildren(...[h('b', null, value), h('span', null, label), sub ? h('div', { class: 'faint small' }, sub) : null].filter(Boolean));
+      tip.hidden = false;
+      const w = tip.offsetWidth, ht = tip.offsetHeight;
+      let x = rect.left + rect.width / 2 - w / 2;
+      x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
+      let y = rect.top - ht - 10;
+      if (y < 8) y = rect.bottom + 10;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    }
+    let clearChart = null; // un-highlights the chart that has a tooltip showing
+    function hideTip() { tip.hidden = true; }
+    const dropTip = () => { if (clearChart) clearChart(); else hideTip(); };
+    document.addEventListener('scroll', dropTip, { passive: true, capture: true });
+    // On phones a tapped column keeps its tooltip until you tap somewhere else
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest || !e.target.closest('svg.col-chart')) dropTip(); }, true);
+
+    function niceMax(v) {
+      if (v <= 0) return 1;
+      const p = Math.pow(10, Math.floor(Math.log10(v)));
+      for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+      return 10 * p;
+    }
+
+    // Column chart: one series, a column per bucket, a tooltip per column (pointer and
+    // keyboard: arrow keys move along), and a table view.
+    //   opts: { buckets: [{label, long, value, sub}], fmt, axisFmt, height, ariaLabel, highlight }
+    function columnChart(opts) {
+      const wrap = h('div', { class: 'chart-wrap', tabindex: '0', role: 'group', 'aria-label': opts.ariaLabel + '. Use the left and right arrow keys to read each value.' });
+      const live = h('div', { class: 'sr', 'aria-live': 'polite' });
+      wrap.append(live);
+      requestAnimationFrame(() => draw());
+      let bars = [], active = -1;
+      function draw() {
+        const W = Math.max(240, wrap.clientWidth || 300), H = opts.height || 200;
+        const bs = opts.buckets, n = bs.length;
+        const max = niceMax(Math.max(0, ...bs.map(b => b.value)));
+        const ticks = [0, max / 2, max];
+        const axisFmt = opts.axisFmt || String;
+        const left = Math.max(...ticks.map(t => axisFmt(t).length)) * 7 + 10;
+        const top = 10, bottom = 24, right = 4;
+        const pw = W - left - right, ph = H - top - bottom;
+        const band = pw / n;
+        const bw = Math.max(1, Math.min(24, band * 0.68, band - 2));
+        const y = (v) => top + ph - (v / max) * ph;
+        const svg = sv('svg', { class: 'col-chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, 'aria-hidden': 'true' });
+        for (const t of ticks) {
+          svg.append(sv('line', { x1: left, x2: W - right, y1: y(t), y2: y(t), stroke: t === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1, 'shape-rendering': 'crispEdges' }));
+          svg.append(sv('text', { x: left - 8, y: y(t) + 4, 'text-anchor': 'end', fill: 'var(--faint)', 'font-size': 11, 'font-variant-numeric': 'tabular-nums' }, axisFmt(t)));
+        }
+        // x labels: first, last and a few evenly between
+        const want = Math.max(2, Math.min(n, Math.floor(pw / 64)));
+        const step = Math.max(1, Math.ceil((n - 1) / (want - 1)));
+        const labelled = new Set();
+        for (let i = 0; i < n; i += step) labelled.add(i);
+        if (n > 1 && ![...labelled].some(i => n - 1 - i < step / 2 && i !== n - 1)) labelled.add(n - 1);
+        else labelled.add(n - 1);
+        if (n > 2 && labelled.has(n - 1)) { const prev = [...labelled].filter(i => i !== n - 1).pop(); if (prev !== undefined && n - 1 - prev < step * 0.6) labelled.delete(prev); }
+        bars = [];
+        bs.forEach((b, i) => {
+          const cx = left + band * i + band / 2;
+          if (b.value > 0) {
+            const bh = Math.max(2, top + ph - y(b.value));
+            const x0 = cx - bw / 2, y0 = top + ph - bh, r = Math.min(4, bw / 2, bh);
+            const d = `M${x0},${top + ph} V${y0 + r} Q${x0},${y0} ${x0 + r},${y0} H${x0 + bw - r} Q${x0 + bw},${y0} ${x0 + bw},${y0 + r} V${top + ph} Z`;
+            const fill = opts.highlight === undefined ? 'var(--s1)' : (opts.highlight === i ? 'var(--s1)' : 'var(--deemph)');
+            const path = sv('path', { d, fill });
+            svg.append(path);
+            bars[i] = path;
+          }
+          if (labelled.has(i)) {
+            const anchor = n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
+            const lx = anchor === 'start' ? Math.max(left, cx - bw / 2) : anchor === 'end' ? Math.min(W - right, cx + bw / 2) : cx;
+            svg.append(sv('text', { x: lx, y: H - 6, 'text-anchor': anchor, fill: 'var(--faint)', 'font-size': 11 }, b.label));
+          }
+        });
+        const hl = sv('rect', { x: 0, y: top, width: band, height: ph, fill: 'rgba(255,255,255,.04)', rx: 6, visibility: 'hidden' });
+        svg.insertBefore(hl, svg.firstChild);
+        const old = wrap.querySelector('svg');
+        if (old) old.replaceWith(svg); else wrap.prepend(svg);
+        const pick = (i) => {
+          if (i < 0 || i >= n) return;
+          active = i;
+          hl.setAttribute('x', left + band * i); hl.setAttribute('visibility', 'visible');
+          bars.forEach((p, j) => { if (p) p.setAttribute('opacity', j === i || opts.highlight !== undefined ? 1 : 0.75); });
+          const b = bs[i];
+          const svgRect = svg.getBoundingClientRect();
+          const scale = svgRect.width / W;
+          const top2 = b.value > 0 ? y(b.value) : top + ph;
+          const rect = { left: svgRect.left + (left + band * i) * scale, width: band * scale, top: svgRect.top + top2 * scale, bottom: svgRect.top + (top + ph) * scale };
+          const val = (opts.fmt || String)(b.value);
+          showTip(rect, val, b.long || b.label, b.sub);
+          clearChart = clear;
+          live.textContent = `${b.long || b.label}: ${val}${b.sub ? ', ' + b.sub : ''}`;
+        };
+        const clear = () => { active = -1; hl.setAttribute('visibility', 'hidden'); bars.forEach(p => p && p.setAttribute('opacity', 1)); hideTip(); if (clearChart === clear) clearChart = null; };
+        const pickAt = (e) => {
+          const r2 = svg.getBoundingClientRect();
+          const x = (e.clientX - r2.left) * (W / r2.width);
+          const i = Math.floor((x - left) / band);
+          if (i !== active) pick(Math.max(0, Math.min(n - 1, i)));
+        };
+        svg.addEventListener('pointermove', pickAt);
+        svg.addEventListener('pointerdown', pickAt);
+        svg.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') clear(); });
+        svg.addEventListener('pointercancel', clear);
+        wrap.onkeydown = (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); pick(active < 0 ? (e.key === 'ArrowRight' ? 0 : n - 1) : Math.max(0, Math.min(n - 1, active + (e.key === 'ArrowRight' ? 1 : -1)))); }
+          else if (e.key === 'Home') { e.preventDefault(); pick(0); }
+          else if (e.key === 'End') { e.preventDefault(); pick(n - 1); }
+          else if (e.key === 'Escape') clear();
+        };
+        wrap.onblur = clear;
+      }
+      return wrap;
+    }
+
+    function sparkline(values) {
+      const W = 72, H = 24, n = values.length;
+      const svg = sv('svg', { class: 'spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMaxYMid meet', 'aria-hidden': 'true' });
+      if (n < 2) return svg;
+      const max = Math.max(...values, 1), min = Math.min(...values, 0);
+      const x = (i) => 2 + (i / (n - 1)) * (W - 6);
+      const y = (v) => H - 3 - ((v - min) / (max - min || 1)) * (H - 6);
+      const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      svg.append(sv('polyline', { points: pts, fill: 'none', stroke: 'var(--spark)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      svg.append(sv('circle', { cx: x(n - 1), cy: y(values[n - 1]), r: 3.5, fill: 'var(--s1)', stroke: 'var(--card)', 'stroke-width': 2 }));
+      return svg;
+    }
+
+    function deltaChip(cur, prev, opts) {
+      if (prev === null || prev === undefined) return null;
+      if (!prev && !cur) return h('span', { class: 'delta flat' }, 'No change');
+      if (!prev) return h('span', { class: 'delta up' }, h('span', { 'aria-hidden': 'true' }, '▲'), ' New');
+      const ch = (cur - prev) / prev;
+      if (Math.abs(ch) < 0.005) return h('span', { class: 'delta flat' }, '= Same');
+      const up = ch > 0;
+      return h('span', { class: 'delta ' + (up ? 'up' : 'down'), title: opts && opts.title },
+        h('span', { 'aria-hidden': 'true' }, up ? '▲' : '▼'), h('span', { class: 'sr' }, up ? 'Up ' : 'Down '), `${Math.abs(Math.round(ch * 100))}%`);
+    }
+
+    // Ranked horizontal bars (one hue), value at the tip; rows can be buttons
+    function rankedBars(rows, max) {
+      const top = max || Math.max(1, ...rows.map(r => r.value));
+      const ol = h('ol', { class: 'rank' });
+      for (const r of rows) {
+        const inner = [
+          h('span', { class: 'rank-top' }, h('span', { class: 'rank-name' }, r.label), r.sub ? h('span', { class: 'rank-sub' }, r.sub) : null),
+          h('span', { class: 'rank-line', 'aria-hidden': 'true' },
+            (() => { const f = h('span', { class: 'rank-fill' + (r.muted ? ' muted' : '') }); f.style.setProperty('--f', String(Math.max(0, r.value) / top)); return f; })(),
+            h('span', { class: 'rank-val' }, r.valueText)),
+          h('span', { class: 'sr' }, `: ${r.valueText}`),
+        ];
+        ol.append(h('li', null, r.onClick
+          ? h('button', { class: 'rank-row', type: 'button', onclick: r.onClick }, inner)
+          : h('div', { class: 'rank-row' }, inner)));
+      }
+      return ol;
+    }
+
+    // Tall segmented bar: one whole split into a few parts, with a legend
+    function segmentedBar(parts, fmt, thin) {
+      const total = parts.reduce((a, p) => a + p.value, 0);
+      const wrap = h('div');
+      const bar = h('div', { class: 'seg' + (thin ? ' thin' : ''), role: 'img', 'aria-label': parts.filter(p => p.value).map(p => `${p.label} ${pctText(p.value / total)}`).join(', ') });
+      for (const p of parts) {
+        if (!p.value) continue;
+        const share = p.value / total;
+        const part = h('div', { class: 'seg-part', title: `${p.label}: ${fmt(p.value)} (${pctText(share)})` });
+        part.style.flex = String(share);
+        part.style.background = p.color;
+        if (!thin && share >= 0.12) part.textContent = pctText(share);
+        bar.append(part);
+      }
+      wrap.append(bar);
+      if (!thin) {
+        wrap.append(h('ul', { class: 'legend' }, parts.map(p => h('li', null,
+          (() => { const sw = h('span', { class: 'swatch', 'aria-hidden': 'true' }); sw.style.background = p.color; return sw; })(),
+          h('span', { class: 'lg-name' }, p.label), h('span', { class: 'lg-val' }, fmt(p.value))))));
+      }
+      return wrap;
+    }
+
+    // A card with a "Table" button that swaps the chart for a table of the same numbers
+    function chartCard(title, hint, chart, table, extra) {
+      const card = h('section', { class: 'card' });
+      const tblWrap = h('div', { class: 'tbl-wrap', hidden: true }, table);
+      const btn = table ? h('button', { class: 'ghost-btn', type: 'button', 'aria-expanded': 'false', onclick: () => {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', String(open));
+        btn.textContent = open ? 'Chart' : 'Table';
+        tblWrap.hidden = !open; chartBox.hidden = open;
+      } }, 'Table') : null;
+      const chartBox = h('div', null, chart);
+      card.append(...[h('div', { class: 'card-head' }, h('div', null, h('h2', null, title), hint ? h('p', { class: 'hint' }, hint) : null), btn), chartBox, table ? tblWrap : null, extra].filter(Boolean));
+      return card;
+    }
+    function makeTable(head, rows, numCols) {
+      const nums = new Set(numCols || []);
+      return h('table', null,
+        h('thead', null, h('tr', null, head.map((t, i) => h('th', { class: nums.has(i) ? 'num' : null, scope: 'col' }, t)))),
+        h('tbody', null, rows.map(r => h('tr', null, r.map((c, i) => h('td', { class: nums.has(i) ? 'num' : (i === 0 ? 'wrap' : null) }, c))))));
+    }
+
+    function emptyState(emoji, title, sub) {
+      return h('div', { class: 'empty' }, h('span', { class: 'e-emoji', 'aria-hidden': 'true' }, emoji), h('div', { style: 'font-weight:700; color:var(--text)' }, title), sub ? h('div', { class: 'small' }, sub) : null);
+    }
+
+    // ── Overview ─────────────────────────────────────────────────────────────
+    function renderOverview(r) {
+      const view = $('view-overview');
+      const cur = summarise(r);
+      const prev = r.prev ? summarise(r.prev) : null;
+      const bk = makeBuckets(r);
+      for (const s of cur.sales) { const i = bk.at(s.day); if (i !== undefined) { bk.list[i].value += s.net; bk.list[i].count++; } }
+      for (const b of bk.list) b.sub = b.count ? plural(b.count, ['order', 'orders']) : 'No orders';
+      const nodes = [];
+
+      // Hero: money taken + chart
+      const hero = h('section', { class: 'card hero', 'aria-labelledby': 'hero-label' });
+      hero.append(
+        h('div', { class: 'hero-label', id: 'hero-label' }, 'Money taken'),
+        h('div', { class: 'hero-value' }, money(cur.money)),
+        h('div', { class: 'hero-row' },
+          prev ? deltaChip(cur.money, prev.money) : null,
+          prev ? h('span', null, `${money(prev.money)} ${r.compare.replace(/^vs /, 'in ')}`) : h('span', null, `from ${plural(cur.orders, ['order', 'orders'])}`)),
+      );
+      if (cur.orders) {
+        const unitName = { day: 'day', week: 'week', month: 'month' }[bk.unit];
+        hero.append(columnChart({ buckets: bk.list, fmt: money, axisFmt: moneyAxis, height: window.innerWidth >= 900 ? 240 : 190, ariaLabel: `Money taken each ${unitName}` }));
+        const tblBtn = h('button', { class: 'ghost-btn', type: 'button', 'aria-expanded': 'false' }, 'Table');
+        const tbl = h('div', { class: 'tbl-wrap', hidden: true }, makeTable([capitalise(unitName), 'Orders', 'Money taken'], bk.list.map(b => [b.long, num.format(b.count), money(b.value)]), [1, 2]));
+        tblBtn.onclick = () => { const o = tblBtn.getAttribute('aria-expanded') !== 'true'; tblBtn.setAttribute('aria-expanded', String(o)); tblBtn.textContent = o ? 'Hide table' : 'Table'; tbl.hidden = !o; };
+        hero.append(h('div', { class: 'chart-foot' }, h('span', null, `Each column is a ${unitName}`, cur.refunds ? ` · ${money(cur.refunds)} refunded, already taken off` : ''), tblBtn), tbl);
+      } else {
+        hero.append(emptyState('🌱', 'No sales in this period yet', 'Try a longer range with the date button above.'));
+      }
+      nodes.push(hero);
+
+      // KPI tiles
+      const spark = (fn) => bk.list.map(b => fn(b));
+      const perBucket = (pick) => { const arr = bk.list.map(() => 0); for (const s of cur.sales) { const i = bk.at(s.day); if (i !== undefined) arr[i] += pick(s); } return arr; };
+      // New: their first order ever is in this period. Came back: ordered in this period and
+      // it wasn't (only) their first order, so all time shows who has ordered more than once.
+      const ordersHere = new Map();
+      for (const sl of cur.sales) if (sl.email) ordersHere.set(sl.email, (ordersHere.get(sl.email) || 0) + 1);
+      const custNew = [...cur.emails].filter(e => { const c = customerByEmail.get(e); return c && inSpan(c.firstDay, r); }).length;
+      const ret = [...cur.emails].filter(e => { const c = customerByEmail.get(e); return c && (!inSpan(c.firstDay, r) || ordersHere.get(e) > 1); }).length;
+      const tiles = [
+        { label: 'Orders', value: num.format(cur.orders), d: prev && deltaChip(cur.orders, prev.orders), sub: prev ? `${num.format(prev.orders)} before` : '', spark: spark(b => b.count) },
+        { label: 'Average order', value: money(cur.avg), d: prev && prev.orders ? deltaChip(cur.avg, prev.avg) : null, sub: prev && prev.orders ? `${money(prev.avg)} before` : '', spark: perBucket(s => s.net) },
+        { label: 'Customers', value: num.format(cur.emails.size), d: prev && deltaChip(cur.emails.size, prev.emails.size), sub: prev ? `${num.format(custNew)} new` : `${num.format(ret)} came back`, spark: null },
+        { label: 'Items made', value: num.format(cur.qty), d: prev && deltaChip(cur.qty, prev.qty), sub: prev ? `${num.format(prev.qty)} before` : 'magnets, cards & more', spark: perBucket(s => s.qty) },
+      ];
+      nodes.push(h('div', { class: 'kpis' }, tiles.map(t => h('section', { class: 'card kpi' },
+        h('div', { class: 'kpi-label' }, t.label), h('div', { class: 'kpi-value' }, t.value),
+        h('div', { class: 'kpi-foot' }, t.d || h('span'), t.spark && cur.orders ? sparkline(t.spark) : null),
+        t.sub ? h('div', { class: 'kpi-sub' }, t.sub) : null))));
+
+      if (!cur.orders) { view.replaceChildren(...nodes, footNote()); return; }
+
+      // Best sellers
+      const prods = [...cur.products.values()].sort((a, b) => b.money - a.money || b.orders - a.orders);
+      const best = prods.slice(0, 6).map(p => ({
+        label: `${cat(p.cat).emoji} ${cat(p.cat).name}`,
+        sub: plural(p.orders, ['order', 'orders']),
+        value: p.money, valueText: money(p.money),
+        onClick: () => openProduct(p.cat),
+      }));
+      const bestCard = chartCard('Best sellers', 'By money taken. Tap one for more.', rankedBars(best),
+        makeTable(['Product', 'Orders', 'Items', 'Money'], prods.map(p => [cat(p.cat).name, num.format(p.orders), num.format(p.qty), money(p.money)]), [1, 2, 3]),
+        prods.length > 6 ? h('button', { class: 'link-btn', type: 'button', onclick: () => setTab('products') }, `See all ${prods.length} products →`) : null);
+
+      // Delivery
+      const delCount = { collect: 0, local: 0, uk: 0 };
+      for (const s of cur.sales) if (delCount[s.del] !== undefined) delCount[s.del]++;
+      const delParts = Object.entries(DELIVERY).map(([k, v]) => ({ label: v.name, value: delCount[k], color: v.color }));
+      const delTotal = delParts.reduce((a, p) => a + p.value, 0);
+      const delCard = chartCard('How it reaches customers', delTotal ? `${money(cur.delivery)} taken for delivery` : 'Only gift vouchers in this period',
+        delTotal ? segmentedBar(delParts, (v) => plural(v, ['order', 'orders'])) : emptyState('🎁', 'Nothing to deliver'),
+        null);
+
+      // Busiest days and times
+      const wd = [0, 0, 0, 0, 0, 0, 0]; const hours = new Array(24).fill(0);
+      for (const s of cur.sales) { wd[s.wd]++; hours[s.hour]++; }
+      const maxWd = wd.indexOf(Math.max(...wd));
+      let bestHour = 0, bestCount = -1;
+      for (let i = 0; i < 24; i++) { const c = hours[i] + hours[(i + 1) % 24]; if (c > bestCount) { bestCount = c; bestHour = i; } }
+      const hourText = (x) => { const v = x % 24; return v === 0 ? 'midnight' : v === 12 ? 'noon' : v < 12 ? `${v}am` : `${v - 12}pm`; };
+      const busyCard = chartCard('Busiest days', `${WEEKDAY_FULL[maxWd]}s are busiest. Most orders come in between ${hourText(bestHour)} and ${hourText(bestHour + 2)}.`,
+        columnChart({ buckets: WEEKDAYS.map((d, i) => ({ label: d, long: WEEKDAY_FULL[i] + 's', value: wd[i], sub: null })), fmt: (v) => plural(v, ['order', 'orders']), axisFmt: (v) => num.format(Math.round(v)), height: 150, highlight: maxWd, ariaLabel: 'Orders by day of the week' }),
+        makeTable(['Day', 'Orders'], WEEKDAYS.map((d, i) => [WEEKDAY_FULL[i], num.format(wd[i])]), [1]));
+
+      nodes.push(h('div', { class: 'grid two' }, bestCard, h('div', { class: 'grid', style: 'margin-top:0' }, delCard, busyCard)));
+
+      // Customers: one order here vs came back
+      const topCust = [...cur.emails].map(e => {
+        const c = customerByEmail.get(e);
+        const spent = cur.sales.filter(s => s.email === e).reduce((a, s) => a + s.net, 0);
+        return { c, spent };
+      }).sort((a, b) => b.spent - a.spent)[0];
+      const custCard = h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Customers'), h('p', { class: 'hint' }, cur.emails.size ? `${pctText(ret / cur.emails.size)} came back for more` : 'No customer emails in this period'))),
+        cur.emails.size ? segmentedBar([{ label: 'First-time customers', value: cur.emails.size - ret, color: 'var(--s1)' }, { label: 'Came back', value: ret, color: 'var(--s2)' }], (v) => num.format(v)) : null,
+        topCust && topCust.c ? h('div', { style: 'margin-top:14px' },
+          h('div', { class: 'section-title', style: 'margin-top:0' }, 'Top customer this period'),
+          h('button', { class: 'row-btn', type: 'button', onclick: () => openCustomer(topCust.c.email) },
+            avatar(topCust.c), h('span', { class: 'row-main' }, h('span', { class: 'row-title', style: 'display:block' }, displayName(topCust.c)), h('span', { class: 'row-sub', style: 'display:block' }, plural(topCust.c.orders, ['order', 'orders']) + ' all time')),
+            h('span', { class: 'row-end' }, h('span', { class: 'row-amt' }, money(topCust.spent))))) : null);
+
+      // Gift vouchers
+      const vSold = cur.sales.reduce((a, s) => a + s.items.filter(i => i.cat === 'voucher').reduce((b, i) => b + i.list, 0), 0);
+      const vSoldN = cur.sales.reduce((a, s) => a + s.items.filter(i => i.cat === 'voucher').length, 0);
+      const outstanding = data.vouchers.filter(v => v.balance > 0);
+      const owed = outstanding.reduce((a, v) => a + v.balance, 0);
+      const vCard = h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Gift vouchers'), h('p', { class: 'hint' }, 'In this period'))),
+        h('div', { class: 'pair' },
+          h('div', { class: 'stat-mini' }, h('div', { class: 'k' }, 'Sold'), h('div', { class: 'v' }, money(vSold)), h('div', { class: 'faint small' }, plural(vSoldN, ['voucher', 'vouchers']))),
+          h('div', { class: 'stat-mini' }, h('div', { class: 'k' }, 'Spent in the shop'), h('div', { class: 'v' }, money(cur.vouchersUsed)), h('div', { class: 'faint small' }, 'taken off orders'))),
+        h('p', { class: 'small muted', style: 'margin:14px 0 0' }, outstanding.length
+          ? `${money(owed)} still to be spent on ${plural(outstanding.length, ['voucher', 'vouchers'])} (all time).`
+          : 'Every voucher has been spent.'));
+
+      // Checkouts finished
+      const paidOrders = cur.sales.reduce((a, s) => a + s.items.filter(i => i.id).length, 0);
+      const unpaid = data.unpaid.filter(u => inSpan(u.day, r));
+      const started = paidOrders + unpaid.length;
+      const lost = unpaid.reduce((a, u) => a + u.list, 0);
+      const convCard = h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Checkouts finished'), h('p', { class: 'hint' }, 'Orders started on the site that were paid'))),
+        started ? h('div', null,
+          h('div', { class: 'big-num' }, pctText(paidOrders / started)),
+          h('div', { class: 'meter', role: 'img', 'aria-label': `${pctText(paidOrders / started)} of checkouts were paid` }, (() => { const f = h('span'); f.style.width = (100 * paidOrders / started).toFixed(1) + '%'; return f; })()),
+          h('p', { class: 'small muted', style: 'margin:0' }, `${num.format(paidOrders)} paid, ${num.format(unpaid.length)} not finished`, lost ? ` (${money(lost)} left in baskets). ` : '. ',
+            unpaid.length ? h('a', { href: '/admin.html?view=drafts' }, 'Follow up in Drafts') : null))
+          : emptyState('🛒', 'No checkouts in this period'));
+      nodes.push(h('div', { class: 'grid three' }, custCard, vCard, convCard));
+
+      // Events
+      const evSales = cur.sales.filter(s => s.items.some(i => i.cat === 'event_extras'));
+      const evTickets = data.tickets.filter(t => inSpan(t.day, r));
+      if (evSales.length || evTickets.length) {
+        const byEv = new Map();
+        const ev = (id) => { const k = id || '?'; if (!byEv.has(k)) byEv.set(k, { name: data.eventName.get(id) || 'Event', tickets: 0, magnets: 0, extras: 0 }); return byEv.get(k); };
+        for (const t of evTickets) { const e = ev(t.eventId); e.tickets++; e.magnets += t.qty || 0; }
+        for (const s of evSales) { const e = ev(s.eventId); for (const i of s.items) if (i.cat === 'event_extras') { e.extras += i.kept; e.magnets += i.qty || 0; } }
+        const rows = [...byEv.values()].sort((a, b) => b.magnets - a.magnets);
+        nodes.push(h('div', { class: 'grid' }, h('section', { class: 'card' },
+          h('div', { class: 'card-head' }, h('div', null, h('h2', null, '🎪 Events'), h('p', { class: 'hint' }, 'Tickets are paid in person, so only paid extras show as money'))),
+          h('ul', { class: 'ev-list' }, rows.map(e => h('li', null,
+            h('b', null, e.name),
+            h('span', { class: 'muted small' }, `${plural(e.tickets, ['ticket', 'tickets'])} · ${plural(e.magnets, ['magnet', 'magnets'])} · ${money(e.extras)} extras`)))))));
+      }
+
+      // Recent sales
+      const recent = cur.sales.slice(0, 8);
+      nodes.push(h('div', { class: 'grid' }, h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Latest sales'), h('p', { class: 'hint' }, 'Tap one to see the order'))),
+        h('ul', { class: 'list' }, recent.map(s => h('li', null, saleRow(s)))))));
+
+      nodes.push(footNote());
+      view.replaceChildren(...nodes);
+    }
+
+    function itemsSummary(s) {
+      const names = s.items.map(i => i.label);
+      return names.length > 2 ? `${names[0]} + ${names.length - 1} more` : names.join(' + ');
+    }
+    function saleRow(s) {
+      const c = s.email ? customerByEmail.get(s.email) : null;
+      const who = c ? displayName(c) : (s.name || (s.items.some(i => i.cat === 'event_extras') ? 'Event guest' : 'Customer'));
+      return h('button', { class: 'row-btn', type: 'button', onclick: () => openSale(s) },
+        avatar(c || { name: who, email: s.email || who }),
+        h('span', { class: 'row-main' }, h('span', { class: 'row-title', style: 'display:block' }, who), h('span', { class: 'row-sub', style: 'display:block' }, itemsSummary(s))),
+        h('span', { class: 'row-end' }, h('span', { class: 'row-amt', style: 'display:block' }, money(s.net)), h('span', { class: 'row-sub', style: 'display:block' }, ago(s.at))));
+    }
+
+    function footNote() {
+      const st = data.stripe || {};
+      const parts = ['Money taken is what customers paid, delivery included, after gift vouchers and sale codes, with Stripe refunds taken off. Gift vouchers count when they’re bought. Times are Gibraltar time.'];
+      if (!st.connected) parts.push(' Stripe isn’t connected here, so totals are worked out from the orders.');
+      else if (!st.ok) parts.push(' Stripe couldn’t be reached just now, so the newest sales may be worked out from the orders.');
+      const stripeOnly = data.sales.filter(s => s.src === 'stripe').length;
+      if (stripeOnly) parts.push(` ${plural(stripeOnly, ['older sale', 'older sales'])} come from Stripe because the order itself has been cleared from the site.`);
+      return h('p', { class: 'foot-note' }, parts.join(''), ' ',
+        h('button', { type: 'button', onclick: lock }, 'Lock this device'));
+    }
+    function lock() {
+      try { localStorage.removeItem(KEY_STORE); } catch {}
+      adminKey = null; data = null;
+      showGate('Locked. Enter the admin key to open the dashboard again.');
+    }
+    const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+    // ── Products ─────────────────────────────────────────────────────────────
+    function renderProducts(r) {
+      const view = $('view-products');
+      const cur = summarise(r);
+      const prev = r.prev ? summarise(r.prev) : null;
+      const sorters = { money: (a, b) => b.money - a.money, orders: (a, b) => b.orders - a.orders, qty: (a, b) => b.qty - a.qty };
+      const prods = [...cur.products.values()].sort((a, b) => (sorters[prefs.productSort] || sorters.money)(a, b) || b.money - a.money);
+      const totalMoney = prods.reduce((a, p) => a + p.money, 0) || 1;
+      const sortSel = h('select', { class: 'select', id: 'prod-sort', 'aria-label': 'Sort products by', onchange: (e) => { prefs.productSort = e.target.value; savePrefs(); render(); } },
+        [['money', 'Most money'], ['orders', 'Most orders'], ['qty', 'Most items']].map(([v, t]) => h('option', { value: v, selected: prefs.productSort === v }, t)));
+      const head = h('div', { class: 'controls' }, h('div', { style: 'flex:1; min-width:0' }, h('h1', { style: 'font-size:20px; margin:0' }, 'Products'), h('p', { class: 'muted small', style: 'margin:2px 0 0' }, `${plural(prods.length, ['product', 'products'])} sold · ${money(cur.money - cur.delivery)} before delivery`)), sortSel);
+      if (!prods.length) {
+        view.replaceChildren(head, h('div', { class: 'card', style: 'margin-top:14px' }, emptyState('🛍️', 'No sales in this period yet', 'Try a longer range with the date button above.')));
+        return;
+      }
+      const bk = makeBuckets(r);
+      const grid = h('div', { class: 'prod-grid' });
+      for (const p of prods) {
+        const c = cat(p.cat);
+        const before = prev && prev.products.get(p.cat);
+        const trend = bk.list.map(() => 0);
+        for (const s of p.sales) { const i = bk.at(s.day); if (i !== undefined) trend[i] += s.items.filter(it => it.cat === p.cat).reduce((a, it) => a + it.kept, 0); }
+        const fill = h('span', { class: 'rank-fill' }); fill.style.setProperty('--f', String(p.money / totalMoney)); fill.style.width = `calc((100% - 52px) * ${p.money / totalMoney})`;
+        grid.append(h('button', { class: 'prod', type: 'button', onclick: () => openProduct(p.cat) },
+          h('span', { class: 'prod-top' }, h('span', { class: 'prod-emoji', 'aria-hidden': 'true' }, c.emoji),
+            h('span', { style: 'min-width:0' }, h('span', { class: 'prod-name', style: 'display:block' }, c.name), h('span', { class: 'prod-meta', style: 'display:block' }, `${plural(p.orders, ['order', 'orders'])} · ${plural(p.qty, c.unit)}`)),
+            h('span', { class: 'prod-money' }, h('b', null, money(p.money)), prev ? deltaChip(p.money, before ? before.money : 0) : h('span', null, pctText(p.money / totalMoney)))),
+          h('span', { class: 'rank-line', 'aria-hidden': 'true' }, fill, h('span', { class: 'rank-val faint' }, pctText(p.money / totalMoney))),
+          bk.list.length > 1 ? h('span', { style: 'display:flex; justify-content:space-between; align-items:center' }, h('span', { class: 'faint small' }, 'Trend'), sparkline(trend)) : null));
+      }
+      view.replaceChildren(head, grid, footNote());
+    }
+
+    // ── Customers ────────────────────────────────────────────────────────────
+    const SEGMENTS = [
+      ['all', 'Everyone', () => true],
+      ['returning', 'Came back', (c) => c.orders > 1],
+      ['new', 'New this month', (c) => c.isNew],
+      ['top', 'Top spenders', (c) => c.top],
+      ['quiet', 'Not seen in 3 months', (c) => c.quiet],
+    ];
+    function filteredCustomers() {
+      const seg = SEGMENTS.find(s => s[0] === prefs.custSeg) || SEGMENTS[0];
+      const q = custQuery.trim().toLowerCase();
+      const qDigits = q.replace(/\D/g, '');
+      const list = customers.filter(c => seg[2](c) && (!q
+        || (c.name || '').toLowerCase().includes(q) || c.email.includes(q)
+        || (qDigits.length >= 3 && (c.phone || '').replace(/\D/g, '').includes(qDigits))));
+      const sorts = {
+        spent: (a, b) => b.total - a.total, recent: (a, b) => (a.last < b.last ? 1 : -1),
+        orders: (a, b) => b.orders - a.orders || b.total - a.total, name: (a, b) => displayName(a).localeCompare(displayName(b), 'en-GB', { sensitivity: 'base' }),
+      };
+      return list.sort(sorts[prefs.custSort] || sorts.spent);
+    }
+    function renderCustomers() {
+      const view = $('view-customers');
+      const back = customers.filter(c => c.orders > 1).length;
+      const search = h('input', { class: 'search', type: 'search', id: 'cust-search', placeholder: 'Search name, email or phone', 'aria-label': 'Search customers', value: custQuery, autocomplete: 'off', enterkeyhint: 'search' });
+      const listBox = h('div');
+      const sortSel = h('select', { class: 'select', 'aria-label': 'Sort customers by', onchange: (e) => { prefs.custSort = e.target.value; savePrefs(); custShown = 30; drawList(); } },
+        [['spent', 'Most spent'], ['recent', 'Latest order'], ['orders', 'Most orders'], ['name', 'Name A–Z']].map(([v, t]) => h('option', { value: v, selected: prefs.custSort === v }, t)));
+      const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show' }, SEGMENTS.map(([k, label]) =>
+        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(prefs.custSeg === k), onclick: (e) => {
+          prefs.custSeg = k; savePrefs(); custShown = 30;
+          chips.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+          drawList();
+        } }, label)));
+      const summary = h('p', { class: 'summary-line', 'aria-live': 'polite' });
+      let t = null;
+      search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { custQuery = search.value; custShown = 30; drawList(); }, 120); });
+      const csvBtn = h('button', { class: 'ghost-btn', type: 'button', onclick: downloadCsv, html: ICON.download.replace('aria-hidden="true"', 'aria-hidden="true" width="16" height="16" style="vertical-align:-3px; margin-right:6px"') });
+      csvBtn.append('Download');
+      function drawList() {
+        const list = filteredCustomers();
+        const total = list.reduce((a, c) => a + c.total, 0);
+        summary.textContent = list.length
+          ? `${plural(list.length, ['customer', 'customers'])} · ${money(total)} spent all time`
+          : 'No customers match.';
+        const ul = h('ul', { class: 'list' });
+        for (const c of list.slice(0, custShown)) {
+          const badges = [];
+          if (c.top) badges.push(h('span', { class: 'badge gold' }, '★ Top'));
+          if (c.orders > 1) badges.push(h('span', { class: 'badge teal' }, `${c.orders}× customer`));
+          else if (c.isNew) badges.push(h('span', { class: 'badge blue' }, 'New'));
+          ul.append(h('li', null, h('button', { class: 'row-btn', type: 'button', onclick: () => openCustomer(c.email) },
+            avatar(c),
+            h('span', { class: 'row-main' },
+              h('span', { class: 'row-title', style: 'display:block' }, displayName(c)),
+              h('span', { class: 'row-sub', style: 'display:block' }, `${plural(c.orders, ['order', 'orders'])} · last ${ago(c.last)}`),
+              badges.length ? h('span', { class: 'badges', style: 'margin-top:4px' }, badges) : null),
+            h('span', { class: 'row-end' }, h('span', { class: 'row-amt' }, money(c.total))))));
+        }
+        const more = list.length > custShown ? h('button', { class: 'ghost-btn', type: 'button', style: 'width:100%; min-height:48px; margin-top:10px', onclick: () => { custShown += 30; drawList(); } }, `Show more (${num.format(list.length - custShown)} left)`) : null;
+        listBox.replaceChildren(list.length ? h('section', { class: 'card', style: 'margin-top:12px; padding:8px' }, ul) : h('div', { class: 'card', style: 'margin-top:12px' }, emptyState('🔎', 'No customers match', 'Try another name, or choose Everyone.')), more || '');
+      }
+      view.replaceChildren(
+        h('div', { class: 'controls' }, h('div', { style: 'flex:1; min-width:0' }, h('h1', { style: 'font-size:20px; margin:0' }, 'Customers'),
+          h('p', { class: 'muted small', style: 'margin:2px 0 0' }, customers.length ? `${plural(customers.length, ['customer', 'customers'])} · ${pctText(back / customers.length)} came back for more` : 'No customers yet')), csvBtn),
+        h('div', { class: 'controls' }, search, sortSel),
+        chips, summary, listBox, footNote());
+      drawList();
+    }
+
+    // Spreadsheet of customers. A cell that starts with = + - @ is kept as text.
+    function downloadCsv() {
+      const cell = (v) => {
+        let s = String(v === null || v === undefined ? '' : v);
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const rows = [['Name', 'Email', 'Phone', 'Town', 'Country', 'Orders', 'Total spent (£)', 'First order', 'Latest order', 'Favourite']];
+      for (const c of filteredCustomers()) {
+        rows.push([c.name, c.email, c.phone, c.city, c.country, c.orders, (c.total / 100).toFixed(2), c.firstDay, c.lastDay, c.fav[0] ? cat(c.fav[0][0]).name : '']);
+      }
+      const blob = new Blob(['﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = h('a', { href: URL.createObjectURL(blob), download: `customers-${todayKey()}.csv` });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    // ── Sheets ───────────────────────────────────────────────────────────────
+    let sheetStack = [];     // render functions, so "Back" works between sheets
+    let sheetEls = null;
+    let opener = null;
+    function openSheet(title, build, push) {
+      if (!sheetEls) {
+        opener = document.activeElement;
+        const backdrop = h('div', { class: 'backdrop', onclick: closeSheet });
+        const titleEl = h('h2', { id: 'sheet-title' });
+        const backBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Back', html: ICON.back, onclick: () => { sheetStack.pop(); const prev = sheetStack[sheetStack.length - 1]; if (prev) drawSheet(prev); } });
+        const closeBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', html: ICON.close, onclick: closeSheet });
+        const body = h('div', { class: 'sheet-body' });
+        const sheet = h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sheet-title' }, h('div', { class: 'sheet-grab', 'aria-hidden': 'true' }), h('div', { class: 'sheet-head' }, backBtn, titleEl, closeBtn), body);
+        sheet.addEventListener('keydown', trapKeys);
+        document.body.append(backdrop, sheet);
+        document.body.style.overflow = 'hidden';
+        for (const el of document.body.children) if (el !== sheet && el !== backdrop && el.id !== 'announcer' && el.tagName !== 'SCRIPT') el.inert = true;
+        sheetEls = { backdrop, sheet, titleEl, backBtn, body, closeBtn };
+        sheetStack = [];
+      }
+      const entry = { title, build };
+      if (push) sheetStack.push(entry); else sheetStack = [entry];
+      drawSheet(entry);
+    }
+    function drawSheet(entry) {
+      hideTip();
+      sheetEls.titleEl.textContent = entry.title;
+      sheetEls.backBtn.hidden = sheetStack.length < 2;
+      sheetEls.body.replaceChildren(entry.build());
+      sheetEls.body.scrollTop = 0;
+      (sheetEls.backBtn.hidden ? sheetEls.closeBtn : sheetEls.backBtn).focus();
+    }
+    function closeSheet() {
+      if (!sheetEls) return;
+      sheetEls.backdrop.remove(); sheetEls.sheet.remove();
+      sheetEls = null; sheetStack = [];
+      document.body.style.overflow = '';
+      for (const el of document.body.children) el.inert = false;
+      hideTip();
+      if (opener && document.contains(opener)) opener.focus();
+      else { const t = $('tab-' + tab); if (t && t.offsetParent) t.focus(); }
+    }
+    function trapKeys(e) {
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+      if (e.key !== 'Tab') return;
+      const f = [...sheetEls.sheet.querySelectorAll('button, a[href], input, select, [tabindex]:not([tabindex="-1"])')].filter(el => !el.hidden && el.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+
+    // Date range picker
+    $('range-btn').addEventListener('click', () => openSheet('Show sales for', () => {
+      const ul = h('ul', { class: 'presets' });
+      for (const [k, label] of PRESETS) {
+        const on = prefs.range === k;
+        ul.append(h('li', null, h('button', { class: 'preset', type: 'button', 'aria-pressed': String(on), onclick: () => { prefs.range = k; savePrefs(); closeSheet(); render(); } },
+          h('span', null, label), on ? h('span', { html: ICON.check }) : null)));
+      }
+      const t = todayKey();
+      const from = h('input', { type: 'date', id: 'cf', max: t, value: prefs.from || addDays(t, -29) });
+      const to = h('input', { type: 'date', id: 'ct', max: t, value: prefs.to || t });
+      const err = h('div', { class: 'small', style: 'color:var(--down); min-height:18px; margin-top:6px', role: 'alert' });
+      const custom = h('form', { class: 'custom', onsubmit: (e) => {
+        e.preventDefault();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value) || !/^\d{4}-\d{2}-\d{2}$/.test(to.value)) { err.textContent = 'Please pick both dates.'; return; }
+        prefs.range = 'custom'; prefs.from = from.value < to.value ? from.value : to.value; prefs.to = from.value < to.value ? to.value : from.value;
+        savePrefs(); closeSheet(); render();
+      } },
+        h('div', { class: 'section-title', style: 'margin-top:0' }, prefs.range === 'custom' ? 'Your dates ✓' : 'Or choose dates'),
+        h('div', { class: 'custom-row' }, h('label', { for: 'cf' }, 'From', from), h('label', { for: 'ct' }, 'To', to)),
+        err, h('button', { class: 'primary-btn', type: 'submit' }, 'Show these dates'));
+      return h('div', null, ul, custom);
+    }));
+
+    // One product
+    function openProduct(catKey) {
+      const r = resolveRange();
+      const cur = summarise(r);
+      const p = cur.products.get(catKey);
+      const c = cat(catKey);
+      openSheet(`${c.emoji} ${c.name}`, () => {
+        if (!p) return emptyState('🛍️', 'No sales of this in the period');
+        const bk = makeBuckets(r);
+        for (const s of p.sales) { const i = bk.at(s.day); if (i !== undefined) { const v = s.items.filter(it => it.cat === catKey).reduce((a, it) => a + it.kept, 0); bk.list[i].value += v; bk.list[i].count++; } }
+        for (const b of bk.list) b.sub = b.count ? plural(b.count, ['order', 'orders']) : 'No orders';
+        const packs = [...p.packs.entries()].sort((a, b) => b[1] - a[1]);
+        const opts = [...p.opts.entries()].sort((a, b) => b[1] - a[1]);
+        const wrap = h('div', null,
+          h('div', { class: 'stats4', style: 'margin-top:0' },
+            statBox('Money taken', money(p.money)), statBox('Orders', num.format(p.orders)),
+            statBox(capitalise(c.unit[1]), num.format(p.qty)), statBox('Average order', money(Math.round(p.money / p.orders)))),
+          h('div', { class: 'section-title' }, `${r.label}`),
+          columnChart({ buckets: bk.list, fmt: money, axisFmt: moneyAxis, height: 170, ariaLabel: `Money taken from ${c.name}` }));
+        if (packs.length > 1 || (packs.length === 1 && packs[0][1] > 1)) {
+          wrap.append(h('div', { class: 'section-title' }, 'What people choose'),
+            rankedBars(packs.slice(0, 8).map(([k, n]) => ({ label: k, value: n, valueText: plural(n, ['order', 'orders']) }))));
+        }
+        if (opts.length) {
+          wrap.append(h('div', { class: 'section-title' }, 'Most picked designs & options'),
+            h('div', { class: 'opt-chips' }, opts.slice(0, 16).map(([k, n]) => h('span', { class: 'opt-chip' }, k, h('b', null, `×${num.format(n)}`)))));
+        }
+        wrap.append(h('div', { class: 'section-title' }, 'Latest orders'),
+          h('ul', { class: 'list' }, p.sales.slice(0, 12).map(s => h('li', null, saleRow(s)))));
+        return wrap;
+      });
+    }
+    function statBox(k, v) { return h('div', { class: 'stat-box' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v)); }
+
+    // One customer
+    function whatsappNumber(phone) {
+      let d = String(phone || '').replace(/[^\d+]/g, '');
+      if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2);
+      else if (/^5\d{7}$/.test(d)) d = '350' + d;             // Gibraltar mobile
+      else if (/^07\d{9}$/.test(d)) d = '44' + d.slice(1);    // UK mobile
+      else return null;
+      return /^\d{8,15}$/.test(d) ? d : null;
+    }
+    const COUNTRY = { GI: 'Gibraltar', GB: 'United Kingdom', ES: 'Spain' };
+    function openCustomer(email, push) {
+      const c = customerByEmail.get(email);
+      if (!c) return;
+      openSheet('Customer', () => {
+        const wa = whatsappNumber(c.phone);
+        const place = [c.city, COUNTRY[c.country] || c.country].filter(Boolean).join(', ');
+        const badges = [];
+        if (c.top) badges.push(h('span', { class: 'badge gold' }, '★ Top spender'));
+        badges.push(h('span', { class: 'badge teal' }, c.orders > 1 ? `Came back ${plural(c.orders - 1, ['time', 'times'])}` : 'First order'));
+        if (c.prefDel) badges.push(h('span', { class: 'badge' }, c.prefDel === 'collect' ? 'Usually collects' : c.prefDel === 'local' ? 'Gibraltar delivery' : 'UK post'));
+        if (c.vBought) badges.push(h('span', { class: 'badge blue' }, `Bought ${plural(c.vBought, ['gift voucher', 'gift vouchers'])}`));
+        if (c.quiet) badges.push(h('span', { class: 'badge red' }, 'Not seen in 3 months'));
+        const wrap = h('div', null,
+          h('div', { class: 'profile-head' }, avatar(c, true), h('div', { style: 'min-width:0' },
+            h('div', { class: 'row-title' }, displayName(c)),
+            h('div', { class: 'row-sub', style: 'white-space:normal' }, [`Customer since ${dateFmt.format(new Date(c.first))}`, place].filter(Boolean).join(' · ')))),
+          h('div', { class: 'badges', style: 'margin-top:12px' }, badges),
+          h('div', { class: 'contact' },
+            /^[a-z0-9._+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(c.email) ? h('a', { href: 'mailto:' + c.email, html: ICON.mail }, 'Email') : null,
+            c.phone ? h('a', { href: 'tel:' + c.phone.replace(/[^\d+]/g, ''), html: ICON.phone }, 'Call') : null,
+            wa ? h('a', { href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener noreferrer', html: ICON.chat }, 'WhatsApp') : null),
+          h('p', { class: 'small muted', style: 'margin:6px 2px 0; word-break:break-all' }, c.email, c.phone ? ` · ${c.phone}` : ''),
+          h('div', { class: 'stats4' },
+            statBox('Total spent', money(c.total)), statBox('Orders', num.format(c.orders)),
+            statBox('Average order', money(Math.round(c.total / c.orders))), statBox('Last order', ago(c.last))));
+        if (c.fav.length) {
+          wrap.append(h('div', { class: 'section-title' }, 'Favourites'),
+            h('div', { class: 'opt-chips' }, c.fav.slice(0, 6).map(([k, n]) => h('span', { class: 'opt-chip' }, `${cat(k).emoji} ${cat(k).name}`, h('b', null, `×${n}`)))));
+        }
+        if (c.vBought) {
+          wrap.append(h('p', { class: 'small muted', style: 'margin:12px 2px 0' }, `Gift vouchers bought: ${c.vBought}. ${c.vLeft ? money(c.vLeft) + ' still to spend.' : 'All spent.'}`));
+        }
+        wrap.append(h('div', { class: 'section-title' }, `Orders (${c.orders})`), ...c.sales.map(s => orderCard(s, false)));
+        wrap.append(forgetBox(c));
+        return wrap;
+      }, push);
+    }
+
+    // If a customer asks to be forgotten: their details go from the dashboard's saved history,
+    // their sales stay in the totals
+    function forgetBox(c) {
+      const box = h('div', { class: 'forget' });
+      const start = () => box.replaceChildren(h('button', { class: 'link-btn', type: 'button', onclick: ask }, 'Remove this customer’s details…'));
+      const ask = () => {
+        const yes = h('button', { class: 'danger-btn', type: 'button', onclick: go }, 'Yes, remove their details');
+        box.replaceChildren(
+          h('p', null, `This takes ${displayName(c)}’s name, email, phone and town out of the dashboard for good. Their sales still count in your totals. Stripe, and any of their orders still in admin, keep their own copies.`),
+          h('div', { class: 'forget-actions' }, yes, h('button', { class: 'plain-btn', type: 'button', onclick: () => { start(); box.querySelector('button').focus(); } }, 'Keep them')));
+        yes.focus();
+      };
+      let busy = false;
+      const go = async (e) => {
+        if (busy) return;
+        busy = true;
+        const yes = e.currentTarget;
+        box.querySelectorAll('button').forEach(b => b.setAttribute('aria-disabled', 'true'));
+        try {
+          await api('POST', '?forget=1', { email: c.email });
+          closeSheet();
+          setStatus('✓ Customer’s details removed', { hideAfter: 5000 });
+          load();
+        } catch (err) {
+          busy = false;
+          box.querySelectorAll('button').forEach(b => b.removeAttribute('aria-disabled'));
+          let alert = box.querySelector('[role=alert]');
+          if (!alert) { alert = h('p', { role: 'alert', style: 'color:var(--down);margin-top:10px' }); box.append(alert); }
+          alert.textContent = '';
+          alert.textContent = 'That didn’t work. Please try again.';
+          yes.focus();
+        }
+      };
+      start();
+      return box;
+    }
+
+    function orderCard(s, showCustomer) {
+      const card = h('article', { class: 'order-card' });
+      card.append(h('div', { class: 'order-top' },
+        h('div', null, h('div', { style: 'font-weight:700' }, dateTimeFmt.format(new Date(s.at))), h('div', { class: 'faint small' }, ago(s.at))),
+        h('div', { class: 'row-amt', style: 'font-size:17px' }, money(s.net))));
+      const items = h('ul', { class: 'order-items' });
+      for (const it of s.items) {
+        const st = it.status && (STATUS[it.status] || { name: capitalise(it.status), cls: '' });
+        items.append(h('li', null,
+          h('span', { class: 'it-name' }, `${cat(it.cat).emoji} ${it.label}`),
+          st ? h('span', { class: 'badge ' + st.cls }, st.name) : null,
+          it.id && it.live ? h('a', { class: 'admin-link', href: '/admin.html?order=' + encodeURIComponent(it.id) }, 'Open in admin ↗') : null));
+      }
+      card.append(items);
+      const meta = [];
+      if (s.del !== 'none') meta.push(h('span', { class: 'badge' }, `${DELIVERY[s.del] ? DELIVERY[s.del].name : 'Delivery'}${s.shipP ? ' · ' + money(s.shipP) : ''}`));
+      if (s.voucherP) meta.push(h('span', { class: 'badge gold' }, `Gift voucher −${money(s.voucherP)}`));
+      if (s.promoP) meta.push(h('span', { class: 'badge gold' }, `Discount −${money(s.promoP)}`));
+      if (s.refundP) meta.push(h('span', { class: 'badge red' }, s.refundP >= s.total ? 'Refunded' : `Refunded ${money(s.refundP)}`));
+      if (s.items.length > 1) meta.push(h('span', { class: 'badge' }, `Basket of ${s.items.length}`));
+      if (s.src === 'stripe') meta.push(h('span', { class: 'badge' }, 'From Stripe’s records'));
+      if (s.eventId && data.eventName.get(s.eventId)) meta.push(h('span', { class: 'badge' }, `🎪 ${data.eventName.get(s.eventId)}`));
+      if (meta.length) card.append(h('div', { class: 'order-meta' }, meta));
+      if (showCustomer && s.email && customerByEmail.get(s.email)) {
+        const c = customerByEmail.get(s.email);
+        card.append(h('button', { class: 'row-btn', type: 'button', style: 'margin-top:10px; border-top:1px solid var(--line); border-radius:0 0 12px 12px', onclick: () => openCustomer(s.email, true) },
+          avatar(c), h('span', { class: 'row-main' }, h('span', { class: 'row-title', style: 'display:block' }, displayName(c)), h('span', { class: 'row-sub', style: 'display:block' }, `${plural(c.orders, ['order', 'orders'])} · ${money(c.total)} all time`)),
+          h('span', { class: 'faint', 'aria-hidden': 'true' }, '›')));
+      }
+      return card;
+    }
+
+    function openSale(s) {
+      const inSheet = !!sheetEls;
+      openSheet('Order', () => orderCard(s, true), inSheet);
+    }
+
+    // ── Start ────────────────────────────────────────────────────────────────
+    const fromHash = (location.hash || '').slice(1);
+    if (TABS.includes(fromHash)) tab = fromHash;
+    try { adminKey = localStorage.getItem(KEY_STORE); } catch { adminKey = null; }
+    for (const t of TABS) {
+      $('tab-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false');
+      $('tab-' + t).tabIndex = t === tab ? 0 : -1;
+      $('view-' + t).hidden = t !== tab;
+    }
+    $('range-btn').hidden = tab === 'customers';
+    $('range-note').hidden = tab === 'customers';
+    if (adminKey) load(); else showGate();
+  })();
+  </script>
+</body>
+</html>
