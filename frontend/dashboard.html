@@ -173,6 +173,12 @@
     .rank-fill { height: 10px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; width: calc((100% - 86px) * var(--f, 0)); flex: none; }
     .rank-fill.muted { background: var(--deemph); }
     .rank-val { font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .rank-name .swatch { margin-right: 8px; vertical-align: -3px; }
+    .rank-note { color: var(--faint); font-size: 12px; margin-top: -2px; overflow-wrap: anywhere; }
+    .swatch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.28); box-shadow: inset 0 1px 2px rgba(255,255,255,.25); }
+    .swatch.unknown { background: transparent; border-style: dashed; }
+    .opt-chip .swatch { width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+    .colour-pick { width: 100%; margin: 0 0 10px; }
 
     /* Segmented bar */
     .seg { display: flex; gap: 2px; height: 28px; margin: 4px 0 12px; }
@@ -446,6 +452,30 @@
     const TZ = 'Europe/Gibraltar';
     const KEY_STORE = 'mm_admin_key';      // shared with admin.html
     const PREF_STORE = 'mm_dash_prefs';
+    // Colours as the shop shows them (frames.html, keyrings.html, snap-in, bauble cards, Valentine's)
+    const COLOUR_HEX = {
+      any: {
+        'white marble': '#E6E4E0', olive: '#485536', white: '#FFFFFF', black: '#1b1b1b', 'matte white': '#FAFAFA', 'matte black': '#222222',
+        'black walnut': '#54473F', silver: '#BDBFC1', 'grass green': '#5C864B', brown: '#7A5230', cyan: '#0EA5E9', purple: '#8B5CF6',
+        'sunflower yellow': '#FFD700', red: '#E11D48', tan: '#D4B483', 'silky bronze': '#B87333', bronze: '#B87333', green: '#2E7D32',
+        'sparkle red': 'radial-gradient(circle at 35% 30%, #ff8a9b, #B3122E 60%)', 'sparkle blue': 'radial-gradient(circle at 35% 30%, #8fb4ff, #1E4FA8 60%)',
+        blue: '#34425b', grey: '#c2c1ba', gray: '#c2c1ba', pink: '#edb0b4', natural: '#D9C7A7',
+        'love red': '#D7263D', 'gradient peach': 'linear-gradient(135deg, #FFC9A3, #FF8A7A)',
+      },
+      keyrings: { grey: '#c2c1ba', black: '#2b2b2f', green: '#aebd8a', blue: '#34425b', brown: '#b06b3a', pink: '#edb0b4' },
+      bauble_cards: { blue: 'radial-gradient(circle at 35% 30%, #8fb4ff, #1E4FA8 60%)' },
+    };
+    function swatch(name, catKey) {
+      const k = String(name || '').toLowerCase();
+      const bg = (COLOUR_HEX[catKey] && COLOUR_HEX[catKey][k]) || COLOUR_HEX.any[k];
+      const el = h('span', { class: 'swatch' + (bg ? '' : ' unknown'), 'aria-hidden': 'true' });
+      if (bg) el.style.background = bg;
+      return el;
+    }
+    // What a colour counts, per product (Santa letters: only the ones in a bauble have a colour)
+    const colourUnit = (catKey) => catKey === 'santa_letters' || catKey === 'bauble_cards' ? ['bauble', 'baubles'] : catKey ? cat(catKey).unit : ['piece', 'pieces'];
+    let colourCat = 'all';
+
     const CATS = {
       photo_magnets: { name: 'Photo magnets', unit: ['magnet', 'magnets'], emoji: '🧲' },
       large_magnets: { name: 'Large magnets', unit: ['magnet', 'magnets'], emoji: '🖼️' },
@@ -680,6 +710,8 @@
       return { unit, list, at: (day) => index.get(keyFn(day)) };
     }
 
+    const sumMap = (m) => { let t = 0; for (const v of m.values()) t += v; return t; };
+
     // ── Data ─────────────────────────────────────────────────────────────────
     // Whole pence split by weight; the parts add up exactly (largest remainders get the spares)
     function share(amount, weights) {
@@ -720,7 +752,7 @@
         if (!s.email) continue;
         let c = map.get(s.email);
         if (!c) {
-          c = { email: s.email, name: '', phone: '', city: '', country: '', sales: [], total: 0, orders: 0, first: s.at, last: s.at, cats: new Map(), del: new Map(), voucherUsed: 0 };
+          c = { email: s.email, name: '', phone: '', city: '', country: '', sales: [], total: 0, orders: 0, first: s.at, last: s.at, cats: new Map(), cols: new Map(), del: new Map(), voucherUsed: 0 };
           map.set(s.email, c);
         }
         c.sales.push(s); c.orders++; c.total += s.net; c.first = s.at;
@@ -729,6 +761,7 @@
         if (!c.city && s.city) c.city = s.city;
         if (!c.country && s.country) c.country = s.country;
         for (const k of new Set(s.items.map(i => i.cat))) c.cats.set(k, (c.cats.get(k) || 0) + 1);
+        for (const it of s.items) for (const cl of it.cols || []) { const key = it.cat + '|' + cl; c.cols.set(key, (c.cols.get(key) || 0) + 1); }
         if (s.del !== 'none') c.del.set(s.del, (c.del.get(s.del) || 0) + 1);
         c.voucherUsed += s.voucherP;
       }
@@ -755,7 +788,7 @@
     // Everything the overview and products tabs need for one span of days
     function summarise(r) {
       const sales = data.sales.filter(s => inSpan(s.day, r));
-      const sum = { sales, money: 0, orders: sales.length, qty: 0, refunds: 0, delivery: 0, vouchersUsed: 0, emails: new Set(), products: new Map() };
+      const sum = { sales, money: 0, orders: sales.length, qty: 0, refunds: 0, delivery: 0, vouchersUsed: 0, emails: new Set(), products: new Map(), cols: new Map() };
       for (const s of sales) {
         sum.money += s.net; sum.qty += s.qty; sum.refunds += s.refundP; sum.delivery += s.keptShip;
         sum.vouchersUsed += s.voucherP;
@@ -763,9 +796,15 @@
         const seen = new Set();
         for (const it of s.items) {
           let p = sum.products.get(it.cat);
-          if (!p) { p = { cat: it.cat, money: 0, orders: 0, qty: 0, packs: new Map(), opts: new Map(), sales: [] }; sum.products.set(it.cat, p); }
+          if (!p) { p = { cat: it.cat, money: 0, orders: 0, qty: 0, packs: new Map(), opts: new Map(), cols: new Map(), sales: [] }; sum.products.set(it.cat, p); }
           p.money += it.kept; p.qty += it.qty || 0;
           if (!seen.has(it.cat)) { seen.add(it.cat); p.orders++; p.sales.push(s); }
+          for (const cl of it.cols || []) {
+            p.cols.set(cl, (p.cols.get(cl) || 0) + 1);
+            let a = sum.cols.get(cl);
+            if (!a) { a = { n: 0, cats: new Map() }; sum.cols.set(cl, a); }
+            a.n++; a.cats.set(it.cat, (a.cats.get(it.cat) || 0) + 1);
+          }
           if (it.pack) p.packs.set(it.pack, (p.packs.get(it.pack) || 0) + 1);
           for (const o of it.opts || []) p.opts.set(o, (p.opts.get(o) || 0) + 1);
         }
@@ -1093,10 +1132,11 @@
       const ol = h('ol', { class: 'rank' });
       for (const r of rows) {
         const inner = [
-          h('span', { class: 'rank-top' }, h('span', { class: 'rank-name' }, r.label), r.sub ? h('span', { class: 'rank-sub' }, r.sub) : null),
+          h('span', { class: 'rank-top' }, h('span', { class: 'rank-name' }, r.swatch || null, r.label), r.sub ? h('span', { class: 'rank-sub' }, r.sub) : null),
           h('span', { class: 'rank-line', 'aria-hidden': 'true' },
             (() => { const f = h('span', { class: 'rank-fill' + (r.muted ? ' muted' : '') }); f.style.setProperty('--f', String(Math.max(0, r.value) / top)); return f; })(),
             h('span', { class: 'rank-val' }, r.valueText)),
+          r.note ? h('span', { class: 'rank-note' }, r.note) : null,
           h('span', { class: 'sr' }, `: ${r.valueText}`),
         ];
         ol.append(h('li', null, r.onClick
@@ -1219,6 +1259,35 @@
         makeTable(['Product', 'Orders', 'Items', 'Money'], prods.map(p => [cat(p.cat).name, num.format(p.orders), num.format(p.qty), money(p.money)]), [1, 2, 3]),
         prods.length > 6 ? h('button', { class: 'link-btn', type: 'button', onclick: () => setTab('products') }, `See all ${prods.length} products →`) : null);
 
+      // Most popular colours (frames, Heart Buddies, keyring bands, baubles...)
+      const colourCard = cur.cols.size ? (() => {
+        const withCols = prods.filter(p => p.cols.size).sort((a, b) => sumMap(b.cols) - sumMap(a.cols));
+        if (colourCat !== 'all' && !withCols.some(p => p.cat === colourCat)) colourCat = 'all';
+        const body = h('div');
+        const draw = () => {
+          let rows;
+          if (colourCat === 'all') {
+            const total = [...cur.cols.values()].reduce((a, c) => a + c.n, 0);
+            rows = [...cur.cols.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([name, c]) => {
+              const main = [...c.cats.entries()].sort((a, b) => b[1] - a[1])[0][0];
+              return { label: name, swatch: swatch(name, main), value: c.n, valueText: plural(c.n, ['piece', 'pieces']), sub: pctText(c.n / total),
+                note: [...c.cats.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${cat(k).name} ${num.format(n)}`).join(' · ') };
+            });
+          } else {
+            const p = withCols.find(x => x.cat === colourCat);
+            const total = sumMap(p.cols);
+            rows = [...p.cols.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, n]) => ({
+              label: name, swatch: swatch(name, p.cat), value: n, valueText: plural(n, colourUnit(p.cat)), sub: pctText(n / total) }));
+          }
+          body.replaceChildren(rankedBars(rows));
+        };
+        const picker = h('select', { class: 'select colour-pick', 'aria-label': 'Show colours for', onchange: (e) => { colourCat = e.target.value; draw(); } },
+          [['all', 'All products'], ...withCols.map(p => [p.cat, `${cat(p.cat).emoji} ${cat(p.cat).name}`])].map(([k, label]) =>
+            h('option', { value: k, selected: colourCat === k ? true : null }, label)));
+        draw();
+        return chartCard('🎨 Most popular colours', 'How many of each colour were made', h('div', null, withCols.length > 1 ? picker : null, body), null);
+      })() : null;
+
       // Delivery
       const delCount = { collect: 0, local: 0, uk: 0 };
       for (const s of cur.sales) if (delCount[s.del] !== undefined) delCount[s.del]++;
@@ -1239,7 +1308,9 @@
         columnChart({ buckets: WEEKDAYS.map((d, i) => ({ label: d, long: WEEKDAY_FULL[i] + 's', value: wd[i], sub: null })), fmt: (v) => plural(v, ['order', 'orders']), axisFmt: (v) => num.format(Math.round(v)), height: 150, highlight: maxWd, ariaLabel: 'Orders by day of the week' }),
         makeTable(['Day', 'Orders'], WEEKDAYS.map((d, i) => [WEEKDAY_FULL[i], num.format(wd[i])]), [1]));
 
-      nodes.push(h('div', { class: 'grid two' }, bestCard, h('div', { class: 'grid', style: 'margin-top:0' }, delCard, busyCard)));
+      nodes.push(h('div', { class: 'grid two' },
+        colourCard ? h('div', { class: 'grid', style: 'margin-top:0' }, bestCard, colourCard) : bestCard,
+        h('div', { class: 'grid', style: 'margin-top:0' }, delCard, busyCard)));
 
       // Customers: one order here vs came back
       const topCust = [...cur.emails].map(e => {
@@ -1560,6 +1631,12 @@
           wrap.append(h('div', { class: 'section-title' }, 'What people choose'),
             rankedBars(packs.slice(0, 8).map(([k, n]) => ({ label: k, value: n, valueText: plural(n, ['order', 'orders']) }))));
         }
+        if (p.cols.size) {
+          const total = sumMap(p.cols);
+          wrap.append(h('div', { class: 'section-title' }, 'Most popular colours'),
+            rankedBars([...p.cols.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, n]) => ({
+              label: name, swatch: swatch(name, p.cat), value: n, valueText: plural(n, colourUnit(p.cat)), sub: pctText(n / total) }))));
+        }
         if (opts.length) {
           wrap.append(h('div', { class: 'section-title' }, 'Most picked designs & options'),
             h('div', { class: 'opt-chips' }, opts.slice(0, 16).map(([k, n]) => h('span', { class: 'opt-chip' }, k, h('b', null, `×${num.format(n)}`)))));
@@ -1586,7 +1663,7 @@
       if (!c) return;
       openSheet('Customer', () => {
         const wa = whatsappNumber(c.phone);
-        const place = [c.city, COUNTRY[c.country] || c.country].filter(Boolean).join(', ');
+        const place = [...new Set([c.city, COUNTRY[c.country] || c.country].filter(Boolean))].join(', ');
         const badges = [];
         if (c.top) badges.push(h('span', { class: 'badge gold' }, '★ Top spender'));
         badges.push(h('span', { class: 'badge teal' }, c.orders > 1 ? `Came back ${plural(c.orders - 1, ['time', 'times'])}` : 'First order'));
@@ -1609,6 +1686,13 @@
         if (c.fav.length) {
           wrap.append(h('div', { class: 'section-title' }, 'Favourites'),
             h('div', { class: 'opt-chips' }, c.fav.slice(0, 6).map(([k, n]) => h('span', { class: 'opt-chip' }, `${cat(k).emoji} ${cat(k).name}`, h('b', null, `×${n}`)))));
+        }
+        if (c.cols.size) {
+          wrap.append(h('div', { class: 'section-title' }, 'Colours they choose'),
+            h('div', { class: 'opt-chips' }, [...c.cols.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([key, n]) => {
+              const [k, name] = key.split('|');
+              return h('span', { class: 'opt-chip' }, swatch(name, k), `${name} ${colourUnit(k)[n === 1 ? 0 : 1]}`, h('b', null, `×${n}`));
+            })));
         }
         if (c.vBought) {
           wrap.append(h('p', { class: 'small muted', style: 'margin:12px 2px 0' }, `Gift vouchers bought: ${c.vBought}. ${c.vLeft ? money(c.vLeft) + ' still to spend.' : 'All spent.'}`));

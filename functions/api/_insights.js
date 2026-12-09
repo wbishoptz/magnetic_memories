@@ -84,8 +84,16 @@ function named(map, key) {
 //   label: short description, e.g. "6 photo magnets"
 //   qty:   pieces made (magnets, letters, cards, ...)
 //   pack:  the option it was bought as, for "what people choose" (e.g. "6-pack")
-//   opts:  the designs / colours picked, one entry per choice, from the shop's own lists only
+//   opts:  the designs / cards picked, one entry per choice, from the shop's own lists only
+//   cols:  the colour of each coloured piece (frames, Heart Buddies, keyring bands, snap-in and
+//          Santa Cam baubles, bauble cards), for "most popular colours"
 export function describeOrder(o) {
+  const cols = [];
+  const d = describeOrderParts(o, (v) => { if (v) cols.push(v); });
+  d.cols = cols;
+  return d;
+}
+function describeOrderParts(o, col) {
   const ps = o.packSize;
   const n = whole(ps);
   const pt = o.productType || 'standard';
@@ -108,14 +116,14 @@ export function describeOrder(o) {
     return { cat: 'bingo', label: `Bingo special · ${plural(n, 'magnet', 'magnets')}`, qty: n, pack: plural(n, 'magnet', 'magnets'), opts };
   }
   if (pt === 'flexi') {
-    add(choice(o.flexiColor || o.frameColor));
+    col(choice(o.flexiColor || o.frameColor));
     return { cat: 'heart_buddy', label: 'Heart Buddy', qty: 1, pack: 'Heart Buddy', opts };
   }
   const isFrame = pt === 'frame' || pt === 'frames' || !!o.frameStyle;
   if (isFrame) {
     const style = capital(choice(o.frameStyle)) || 'Photo';
     const size = whole(o.frameSize);
-    add(choice(o.frameColor));
+    col(choice(o.frameColor));
     const withMags = o.includeMagnets ? ' with magnets' : '';
     if (ev === 'MOTHERS_DAY') {
       return { cat: 'mothers_day', label: `Mother's Day ${style} frame${withMags}`, qty: 1, pack: `${style} frame`, opts };
@@ -131,6 +139,8 @@ export function describeOrder(o) {
   }
   if (pt === 'keyring') {
     const k = Number(ps) === 2 ? 2 : 1;
+    const bands = Array.isArray(o.bandColors) ? o.bandColors.slice(0, k) : (o.bandColor ? [o.bandColor] : []);
+    for (const b of bands) col(capital(choice(b)));
     return { cat: 'keyrings', label: plural(k, 'double-sided keyring', 'double-sided keyrings'), qty: k, pack: plural(k, 'keyring', 'keyrings'), opts };
   }
   if (pt === 'bundle') {
@@ -150,14 +160,16 @@ export function describeOrder(o) {
   if (pt === 'santa_letter') {
     for (const l of Array.isArray(o.santaLetters) ? o.santaLetters : []) {
       add(named(SANTA_LETTER_DESIGNS, l?.design));
-      add(l?.bauble ? (named(SANTA_BAUBLES, l.bauble) ? `${SANTA_BAUBLES[l.bauble]} bauble` : null) : 'Santa Cam magnet');
+      add(l?.bauble ? (named(SANTA_BAUBLES, l.bauble) ? 'Santa Cam bauble' : null) : 'Santa Cam magnet');
+      if (l?.bauble) col(named(SANTA_BAUBLES, l.bauble));
     }
     return { cat: 'santa_letters', label: plural(n, 'letter from Santa', 'letters from Santa'), qty: n, pack: plural(n, 'letter', 'letters'), opts };
   }
   if (pt === 'bauble_card') {
     for (const b of Array.isArray(o.baubleCards) ? o.baubleCards : []) {
-      const c = named(BAUBLE_CARD_COLOURS, b?.colour), d = named(BAUBLE_CARD_CARDS, b?.card);
-      add(c && `${c} bauble`); add(d && `${d} card`);
+      col(named(BAUBLE_CARD_COLOURS, b?.colour));
+      const d = named(BAUBLE_CARD_CARDS, b?.card);
+      add(d && `${d} card`);
     }
     return { cat: 'bauble_cards', label: plural(n, 'photo bauble card', 'photo bauble cards'), qty: n, pack: `${n}-pack`, opts };
   }
@@ -177,8 +189,7 @@ export function describeOrder(o) {
   }
   if (pt === 'snap_in') {
     for (const s of Array.isArray(o.snapIns) ? o.snapIns : []) {
-      const c = named(SNAP_IN_COLOURS, s?.colour);
-      add(c && `${c} frame`);
+      col(named(SNAP_IN_COLOURS, s?.colour));
       add(s?.card === null ? 'No card' : (named(SNAP_IN_CARDS, s?.card) ? `${SNAP_IN_CARDS[s.card]} card` : null));
     }
     return { cat: 'snap_in', label: plural(n, 'snap-in magnet', 'snap-in magnets'), qty: n, pack: plural(n, 'magnet', 'magnets'), opts };
@@ -335,7 +346,9 @@ export function describeLine(name, md = {}) {
     const m = s.match(/\((\d+) magnets\)/i) || s.match(/^(?:Order #\d+ - )?(\d+)\s/);
     return m ? whole(m[1]) : 1;
   })();
-  const r = (cat, qty = num) => ({ cat, label: s || 'Stripe payment', qty, pack: '', opts: [] });
+  // Frames and Heart Buddies name their colour on Stripe: "Bohemian Frame (Olive)"
+  const colour = (/^(?!.*message frame).*(?:frame|heart buddy)\s*\(([A-Za-z][A-Za-z '&-]{0,23})\)\s*$/i.exec(s) || [])[1] || '';
+  const r = (cat, qty = num) => ({ cat, label: s || 'Stripe payment', qty, pack: '', opts: [], cols: colour && (cat === 'frames' || cat === 'heart_buddy' || cat === 'mothers_day') ? [colour] : [] });
   if (md.guestExtras === 'true') return r('event_extras');
   if (md.isVoucher === 'true' || /gift voucher/i.test(s)) return r('voucher', 1);
   if (/large photo magnets/i.test(s)) return r('large_magnets');
@@ -470,14 +483,15 @@ export function buildSales({ rows, sessions, refunds, vouchers }) {
       const pos = (id) => { const i = order.indexOf(id); return i < 0 ? 999 : i; };
       const rs = [...g.rows].sort((a, b) => pos(a.id) - pos(b.id));
       items = rs.map(r => ({
-        id: r.id, cat: r.cat, label: r.label, qty: r.qty, pack: r.pack, opts: r.opts,
+        id: r.id, cat: r.cat, label: r.label, qty: r.qty, pack: r.pack, opts: r.opts, cols: Array.isArray(r.cols) ? r.cols : [],
         list: r.list, net: 0, status: r.kind === 'unpaid' ? 'paid' : r.status,
       }));
     } else {
       items = s.li.length
         ? s.li.map(([name, amount, qty]) => {
           const d = describeLine(name, s.md);
-          return { id: null, cat: d.cat, label: d.label, qty: d.cat === 'voucher' ? qty : d.qty * qty, pack: '', opts: [], list: Math.max(0, amount), net: 0, status: null };
+          const cols = d.cols.length ? Array.from({ length: Math.max(1, Math.min(25, qty)) }, () => d.cols[0]) : [];
+          return { id: null, cat: d.cat, label: d.label, qty: d.cat === 'voucher' ? qty : d.qty * qty, pack: '', opts: [], cols, list: Math.max(0, amount), net: 0, status: null };
         })
         : [{ id: null, ...describeLine('', s.md), list: Math.max(0, s.total - s.ship), net: 0, status: null }];
     }
