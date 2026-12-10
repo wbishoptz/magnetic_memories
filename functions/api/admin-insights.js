@@ -9,24 +9,35 @@
 //                                                  (the dashboard repeats it until more: false,
 //                                                  and the last step returns the data too)
 //   POST /api/admin-insights?forget=1 {email}   -> removes a customer's name, email, phone and
-//                                                  town from the saved history, and keeps them
-//                                                  out from then on (their sales still count)
+//        (or {ck: 'n:name'} for a customer       town from the saved history, and keeps them
+//        only known from orders taken by hand)   out from then on (their sales still count)
+//   POST /api/admin-insights?manual=check {file, rows} -> what a spreadsheet of orders taken by
+//                                                  hand would add (nothing is saved)
+//   POST /api/admin-insights?manual=save {file, rows}  -> keeps them (replacing the last upload)
+//   POST /api/admin-insights?manual=remove      -> takes the orders taken by hand out again
 //
 // KV keys this writes (and nothing else):
 //   insights:archive  every sold order, so history outlives the 30-day paid-order expiry
 //   insights:stripe   Stripe's completed checkouts and refunds, so each is fetched only once
-//   insights:forget   fingerprints of the emails of customers who asked to be forgotten. Only
-//                     a forget writes it, and every request blanks matching details as it reads
-//                     the other two, so a save racing a forget is put right next time.
+//   insights:manual   orders taken by hand (Instagram, in person), worked out from the
+//                     spreadsheet when it's uploaded (so a load does no more than read them).
+//                     They are never orders: admin, printing, emails and Stripe never see them.
+//   insights:forget   fingerprints of the emails (and, for orders taken by hand, the names) of
+//                     customers who asked to be forgotten. Only a forget writes it, and every
+//                     request blanks matching details as it reads the others, so a save racing
+//                     a forget is put right next time.
 // See _insights.js for how a sale's money is worked out.
 
 import {
   orderRow, mergeArchive, compactSession, compactRefund, voucherIndex, buildSales, isoTime, emailKey,
+  cleanManualRow, manualSales, manualSummary, linkByName, nameKey, MANUAL_MAX_ROWS,
 } from './_insights.js';
 
 const ARCHIVE_KEY = 'insights:archive';
 const STRIPE_KEY = 'insights:stripe';
 const FORGET_KEY = 'insights:forget';
+const MANUAL_KEY = 'insights:manual';
+const MANUAL_MAX_BYTES = 1500000;
 // A checkout can be paid up to 24h after it was opened, so each look for new sales goes back
 // a little over a day; refunds go back a week, in case one was still pending.
 const SESSION_OVERLAP = 26 * 3600;
@@ -72,9 +83,12 @@ export async function onRequest({ request, env }) {
       let body = null;
       try { body = await request.json(); } catch { body = null; }
       const email = emailKey(body && body.email);
-      if (!email) return json({ error: 'That email address doesn’t look right.' }, 400);
-      return json({ ok: true, ...(await forgetCustomer(env, email)) });
+      const ck = body && typeof body.ck === 'string' && /^n:/.test(body.ck) ? 'n:' + nameKey(body.ck.slice(2)) : '';
+      if (email) return json({ ok: true, ...(await forgetCustomer(env, email)) });
+      if (ck.length > 2) return json({ ok: true, ...(await forgetHandName(env, ck)) });
+      return json({ error: 'That customer couldn’t be found.' }, 400);
     }
+    if (request.method === 'POST' && url.searchParams.has('manual')) return await manualUpload(env, request, url.searchParams.get('manual'));
     const step = request.method === 'POST' && url.searchParams.get('step') === 'stripe';
     if (!step && request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
     const [archive, cache, forget] = await Promise.all([readArchive(env), readCache(env), readForget(env)]);
@@ -127,6 +141,47 @@ async function readForget(env) {
   return new Set(Array.isArray(f?.tags) ? f.tags.filter(t => typeof t === 'string') : []);
 }
 
+// Orders taken by hand: null if there are none (or the saved copy can't be read)
+async function readManual(env) {
+  const raw = await env.ORDERS_KV.get(MANUAL_KEY);
+  if (raw === null) return null;
+  let m = null;
+  try { m = JSON.parse(raw); } catch { m = null; }
+  if (!m || m.v !== 1 || !Array.isArray(m.sales)) { console.error('admin-insights: hand-taken orders unreadable'); return null; }
+  m.sales = m.sales.filter(s => s && typeof s === 'object' && typeof s.at === 'string' && Array.isArray(s.items));
+  if (!m.cats || typeof m.cats !== 'object') m.cats = {};
+  return m;
+}
+const todayInGibraltar = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Gibraltar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+// Rows from a spreadsheet: check them (nothing saved), save them, or remove the saved ones
+async function manualUpload(env, request, what) {
+  if (what === 'remove') {
+    await env.ORDERS_KV.delete(MANUAL_KEY);
+    return json({ ok: true });
+  }
+  if (what !== 'check' && what !== 'save') return json({ error: 'Not found' }, 404);
+  if (Number(request.headers.get('Content-Length') || 0) > MANUAL_MAX_BYTES) return json({ error: 'That spreadsheet is too big. Please split it into smaller ones.' }, 413);
+  const raw = await request.text();
+  if (raw.length > MANUAL_MAX_BYTES) return json({ error: 'That spreadsheet is too big. Please split it into smaller ones.' }, 413);
+  let body = null;
+  try { body = JSON.parse(raw); } catch { body = null; }
+  if (!body || !Array.isArray(body.rows)) return json({ error: 'That file couldn’t be read.' }, 400);
+  if (body.rows.length > MANUAL_MAX_ROWS) return json({ error: `That’s more than ${MANUAL_MAX_ROWS} rows. Please split it into smaller spreadsheets.` }, 400);
+  const rows = body.rows.map(cleanManualRow).filter(Boolean);
+  const forget = await readForget(env);
+  for (const r of rows) if (r.name && forget.size && forget.has(forgetTag('n:' + nameKey(r.name)))) r.name = '';
+  const m = manualSales(rows, todayInGibraltar());
+  if (!m.sales.length) return json({ error: 'I couldn’t find any orders in that file.', warnings: m.warnings }, 400);
+  const summary = manualSummary(m, m.cats);
+  if (what === 'save') {
+    const file = typeof body.file === 'string' ? body.file.replace(/[^\w .()&'-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    // Kept as worked out: only rows that counted (a row dated later than today is dropped, not kept for later)
+    await env.ORDERS_KV.put(MANUAL_KEY, JSON.stringify({ v: 1, file, savedAt: new Date().toISOString(), rows: m.used, sales: m.sales, cats: m.cats }));
+  }
+  return json({ ok: true, saved: what === 'save', ...summary });
+}
+
 // "Forget me": the person's details go from the saved history, and a short fingerprint of
 // their email (not the email) keeps new copies from bringing them back
 function forgetTag(email) {
@@ -148,6 +203,28 @@ function blankForgotten(list, forget) {
   return dirty;
 }
 
+// Orders taken by hand: a forgotten name goes from the saved spreadsheet rows
+async function blankHandNames(env, keys) {
+  if (!keys.size) return 0;
+  try {
+    const m = await readManual(env);
+    if (!m) return 0;
+    let n = 0;
+    for (const s of m.sales) if (s.ck && keys.has(s.ck)) { s.name = ''; s.ck = ''; s.email = ''; n++; }
+    if (n) await env.ORDERS_KV.put(MANUAL_KEY, JSON.stringify(m));
+    return n;
+  } catch (err) {
+    console.error('admin-insights: forget saved, hand-taken rows will be hidden on each load', err);
+    return 0;
+  }
+}
+async function forgetHandName(env, ck) {
+  const forget = await readForget(env);
+  forget.add(forgetTag(ck));
+  await env.ORDERS_KV.put(FORGET_KEY, JSON.stringify({ v: 1, tags: [...forget] }));
+  return { rows: await blankHandNames(env, new Set([ck])), sessions: 0 };
+}
+
 async function forgetCustomer(env, email) {
   const kv = env.ORDERS_KV;
   const [archive, cache, forget] = await Promise.all([readArchive(env), readCache(env), readForget(env)]);
@@ -167,9 +244,16 @@ async function forgetCustomer(env, email) {
       || String(md.basketOrderIds || '').split(',').some(id => orderIds.has(id.trim()));
     if (linked && s.email) emails.add(s.email);
   }
+  // Orders taken by hand only have a name: their full name(s) are forgotten too
+  const names = new Set();
+  for (const r of rowsAll) if (r.email === email && r.name) names.add(nameKey(r.name));
+  for (const s of sessionsAll) if (emails.has(s.email) && s.name) names.add(nameKey(s.name));
+  const handKeys = [...names].filter(n => n.includes(' ')).map(n => 'n:' + n);
   // The fingerprints go first: from then on every request blanks these details as it reads
   for (const e of emails) forget.add(forgetTag(e));
+  for (const k of handKeys) forget.add(forgetTag(k));
   await kv.put(FORGET_KEY, JSON.stringify({ v: 1, tags: [...forget] }));
+  await blankHandNames(env, new Set(handKeys));
   // Then the saved copies, straight away (if a save fails here, the next request does it)
   let rows = 0, sessions = 0;
   for (const r of rowsAll) if (emails.has(r.email)) { blank(r); rows++; }
@@ -219,8 +303,8 @@ async function dashboardData(env, stripe, archive, forget, archiveDirty) {
   const kv = env.ORDERS_KV;
   const nowSec = Math.floor(Date.now() / 1000);
 
-  const [orderKeys, voucherKeys, eventKeys] = await Promise.all([
-    listAll(kv, 'order:'), listAll(kv, 'voucher:'), listAll(kv, 'event:meta:'),
+  const [orderKeys, voucherKeys, eventKeys, hand] = await Promise.all([
+    listAll(kv, 'order:'), listAll(kv, 'voucher:'), listAll(kv, 'event:meta:'), readManual(env),
   ]);
   const [orderVals, voucherVals, eventVals] = await Promise.all([
     getMany(kv, orderKeys.map(k => k.name)),
@@ -267,6 +351,14 @@ async function dashboardData(env, stripe, archive, forget, archiveDirty) {
   // Only orders still in KV can be opened in admin
   for (const s of sales) for (const it of s.items) if (it.id && liveIds.has(it.id)) it.live = true;
 
+  // Orders taken by hand, filed under the website customer with the same full name
+  const handMade = hand ? { sales: hand.sales, cats: hand.cats } : { sales: [], cats: {} };
+  if (forget.size) for (const s of handMade.sales) if (s.ck && forget.has(forgetTag(s.ck))) { s.name = ''; s.ck = ''; }
+  for (const s of handMade.sales) s.email = ''; // filled in below, from the website customers as they are now
+  linkByName(sales, handMade.sales);
+  sales.push(...handMade.sales);
+  sales.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+
   // Staff event tickets (paid in person) and unpaid checkouts: counts only, no customer details
   const tickets = rows.filter(r => r.kind === 'ticket' && r.at).map(r => ({ at: r.at, eventId: r.eventId, qty: r.qty }));
   const paidIds = new Set(sales.flatMap(s => s.items.map(i => i.id).filter(Boolean)));
@@ -293,6 +385,8 @@ async function dashboardData(env, stripe, archive, forget, archiveDirty) {
       syncedAt: cache?.fwd ? isoTime(cache.fwd) : null,
     },
     archived: archived.length,
+    cats: handMade.cats,
+    manual: hand ? { file: hand.file || '', savedAt: hand.savedAt || null, orders: handMade.sales.length } : null,
   };
 }
 

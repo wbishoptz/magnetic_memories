@@ -342,6 +342,27 @@
     @keyframes shimmer { to { background-position: -200% 0; } }
     .banner { margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,145,145,.35); background: rgba(255,145,145,.07); display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
     .foot-note { color: var(--faint); font-size: 12.5px; margin: 22px 4px 0; line-height: 1.55; }
+    /* Orders taken by hand */
+    .hand-card { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .hand-card .hand-text { flex: 1 1 240px; min-width: 0; }
+    .hand-card h2 { margin: 0; }
+    .hand-card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+    .hand-card .ghost-btn { min-height: 48px; flex: 0 0 auto; }
+    .file-pick { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 14px; border: 1.5px dashed var(--line-2); background: var(--card); color: var(--text); font-weight: 700; padding: 0 14px; margin-top: 14px; cursor: pointer; text-align: center; }
+    .file-pick:hover { background: var(--raise); }
+    .file-pick:focus-within { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+    .file-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+    .file-pick svg { width: 18px; height: 18px; color: var(--gold-2); transform: rotate(180deg); }
+    .help-list { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .help-list b { color: var(--text); font-weight: 650; }
+    .check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .check-list li { font-size: 14px; line-height: 1.45; padding: 8px 10px; border-radius: 10px; background: rgba(240,211,138,.07); border: 1px solid rgba(240,211,138,.2); overflow-wrap: anywhere; }
+    .prod-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .prod-lines li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .prod-lines li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .prod-lines li span:last-child { white-space: nowrap; color: var(--muted); }
+    .hand-status { min-height: 20px; margin-top: 10px; font-size: 14px; }
+    .hand-status.bad { color: var(--down); }
     .foot-note button { border: 0; background: none; color: var(--gold-2); padding: 10px 2px; margin: -10px 0; font-size: inherit; text-decoration: underline; }
     .loading-dim { opacity: .55; transition: opacity .2s; }
 
@@ -479,6 +500,7 @@
         'sparkle red': 'radial-gradient(circle at 35% 30%, #ff8a9b, #B3122E 60%)', 'sparkle blue': 'radial-gradient(circle at 35% 30%, #8fb4ff, #1E4FA8 60%)',
         blue: '#34425b', grey: '#c2c1ba', gray: '#c2c1ba', pink: '#edb0b4', natural: '#D9C7A7',
         'love red': '#D7263D', 'gradient peach': 'linear-gradient(135deg, #FFC9A3, #FF8A7A)',
+        yellow: '#F2C94C', orange: '#F2994A', gold: '#D4AF37',
       },
       keyrings: { grey: '#c2c1ba', black: '#2b2b2f', green: '#aebd8a', blue: '#34425b', brown: '#b06b3a', pink: '#edb0b4' },
       bauble_cards: { blue: 'radial-gradient(circle at 35% 30%, #8fb4ff, #1E4FA8 60%)' },
@@ -512,6 +534,7 @@
       heart_buddy: { name: 'Heart Buddies', unit: ['buddy', 'buddies'], emoji: '❤️' },
       bingo: { name: 'Bingo specials', unit: ['magnet', 'magnets'], emoji: '🎱' },
       event_extras: { name: 'Event extras', unit: ['magnet', 'magnets'], emoji: '🎪' },
+      events: { name: 'Events', unit: ['event', 'events'], emoji: '🥂' },
       other: { name: 'Other', unit: ['item', 'items'], emoji: '📦' },
     };
     const cat = (k) => CATS[k] || CATS.other;
@@ -646,7 +669,7 @@
     let adminKey = null;
     let data = null;          // from the API, prepared
     let customers = [];       // all-time profiles
-    let customerByEmail = new Map();
+    let customerByKey = new Map();
     let loadedAt = 0;
     let tab = 'overview';
     let prefs = { range: '30d', from: null, to: null, productSort: 'money', custSort: 'spent', custSeg: 'all' };
@@ -748,6 +771,8 @@
       for (const s of d.sales) {
         const p = tzParts(new Date(s.at));
         s.day = p.day; s.hour = p.hour; s.wd = p.wd;
+        s.manual = s.src === 'manual';      // taken by hand: the day is known, not the time
+        s.who = s.email || s.ck || '';      // whose order it is (an email, or 'n:name' for hand-taken only)
         s.net = Math.max(0, s.total - s.refundP);
         s.keep = s.total ? s.net / s.total : 0; // share kept after refunds
         // What each item and the delivery kept after refunds, in pence that add up to s.net
@@ -767,12 +792,13 @@
     function buildCustomers(d) {
       const map = new Map();
       for (const s of d.sales) { // newest first
-        if (!s.email) continue;
-        let c = map.get(s.email);
+        if (!s.who) continue;
+        let c = map.get(s.who);
         if (!c) {
-          c = { email: s.email, name: '', phone: '', city: '', country: '', sales: [], total: 0, orders: 0, first: s.at, last: s.at, cats: new Map(), cols: new Map(), del: new Map(), voucherUsed: 0 };
-          map.set(s.email, c);
+          c = { key: s.who, email: s.email || '', name: '', phone: '', city: '', country: '', sales: [], total: 0, orders: 0, hand: 0, first: s.at, last: s.at, cats: new Map(), cols: new Map(), del: new Map(), voucherUsed: 0 };
+          map.set(s.who, c);
         }
+        if (s.manual) c.hand++;
         c.sales.push(s); c.orders++; c.total += s.net; c.first = s.at;
         if (!c.name && s.name) c.name = s.name;
         if (!c.phone && s.phone) c.phone = s.phone;
@@ -800,17 +826,18 @@
         c.fav = [...c.cats.entries()].sort((a, b) => b[1] - a[1]);
         c.prefDel = [...c.del.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
       }
-      customerByEmail = map;
+      customerByKey = map;
     }
 
     // Everything the overview and products tabs need for one span of days
     function summarise(r) {
       const sales = data.sales.filter(s => inSpan(s.day, r));
-      const sum = { sales, money: 0, orders: sales.length, qty: 0, refunds: 0, delivery: 0, vouchersUsed: 0, emails: new Set(), products: new Map(), cols: new Map() };
+      const sum = { sales, money: 0, orders: sales.length, qty: 0, refunds: 0, delivery: 0, vouchersUsed: 0, people: new Set(), hand: 0, products: new Map(), cols: new Map() };
       for (const s of sales) {
         sum.money += s.net; sum.qty += s.qty; sum.refunds += s.refundP; sum.delivery += s.keptShip;
         sum.vouchersUsed += s.voucherP;
-        if (s.email) sum.emails.add(s.email);
+        if (s.who) sum.people.add(s.who);
+        if (s.manual) sum.hand++;
         const seen = new Set();
         for (const it of s.items) {
           let p = sum.products.get(it.cat);
@@ -837,7 +864,11 @@
       if (body) headers['Content-Type'] = 'application/json';
       const res = await fetch('/api/admin-insights' + (query || ''), { method, headers, cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
       if (res.status === 401) { const e = new Error('unauthorised'); e.code = 401; throw e; }
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) {
+        const e = new Error('HTTP ' + res.status);
+        try { const b = await res.json(); if (b && typeof b.error === 'string' && res.status < 500) e.userText = b.error; } catch {}
+        throw e;
+      }
       return res.json();
     }
 
@@ -871,6 +902,11 @@
     }
 
     function setData(d) {
+      // Products only sold by hand (named as typed in the spreadsheet)
+      for (const k of Object.keys(CATS)) if (k.startsWith('h:')) delete CATS[k];
+      for (const [k, v] of Object.entries(d.cats || {})) {
+        if (k.startsWith('h:') && v && typeof v.name === 'string' && Array.isArray(v.unit) && v.unit.length === 2) CATS[k] = { name: v.name, unit: v.unit.map(String), emoji: String(v.emoji || '📦') };
+      }
       data = prepare(d);
       loadedAt = Date.now();
       $('tabs').hidden = false; $('rangebar').hidden = false; $('refresh').hidden = false;
@@ -1250,13 +1286,13 @@
       // New: their first order ever is in this period. Came back: ordered in this period and
       // it wasn't (only) their first order, so all time shows who has ordered more than once.
       const ordersHere = new Map();
-      for (const sl of cur.sales) if (sl.email) ordersHere.set(sl.email, (ordersHere.get(sl.email) || 0) + 1);
-      const custNew = [...cur.emails].filter(e => { const c = customerByEmail.get(e); return c && inSpan(c.firstDay, r); }).length;
-      const ret = [...cur.emails].filter(e => { const c = customerByEmail.get(e); return c && (!inSpan(c.firstDay, r) || ordersHere.get(e) > 1); }).length;
+      for (const sl of cur.sales) if (sl.who) ordersHere.set(sl.who, (ordersHere.get(sl.who) || 0) + 1);
+      const custNew = [...cur.people].filter(e => { const c = customerByKey.get(e); return c && inSpan(c.firstDay, r); }).length;
+      const ret = [...cur.people].filter(e => { const c = customerByKey.get(e); return c && (!inSpan(c.firstDay, r) || ordersHere.get(e) > 1); }).length;
       const tiles = [
         { label: 'Orders', value: num.format(cur.orders), d: prev && deltaChip(cur.orders, prev.orders), sub: prev ? `${num.format(prev.orders)} before` : '', spark: spark(b => b.count) },
         { label: 'Average order', value: money(cur.avg), d: prev && prev.orders ? deltaChip(cur.avg, prev.avg) : null, sub: prev && prev.orders ? `${money(prev.avg)} before` : '', spark: perBucket(s => s.net) },
-        { label: 'Customers', value: num.format(cur.emails.size), d: prev && deltaChip(cur.emails.size, prev.emails.size), sub: prev ? `${num.format(custNew)} new` : `${num.format(ret)} came back`, spark: null },
+        { label: 'Customers', value: num.format(cur.people.size), d: prev && deltaChip(cur.people.size, prev.people.size), sub: prev ? `${num.format(custNew)} new` : `${num.format(ret)} came back`, spark: null },
         { label: 'Items made', value: num.format(cur.qty), d: prev && deltaChip(cur.qty, prev.qty), sub: prev ? `${num.format(prev.qty)} before` : 'magnets, cards & more', spark: perBucket(s => s.qty) },
       ];
       nodes.push(h('div', { class: 'kpis' }, tiles.map(t => h('section', { class: 'card kpi' },
@@ -1264,7 +1300,7 @@
         h('div', { class: 'kpi-foot' }, t.d || h('span'), t.spark && cur.orders ? sparkline(t.spark) : null),
         t.sub ? h('div', { class: 'kpi-sub' }, t.sub) : null))));
 
-      if (!cur.orders) { view.replaceChildren(...nodes, footNote()); return; }
+      if (!cur.orders) { view.replaceChildren(...nodes, handCard(), footNote()); return; }
 
       // Best sellers
       const prods = [...cur.products.values()].sort((a, b) => b.money - a.money || b.orders - a.orders);
@@ -1312,18 +1348,20 @@
       for (const s of cur.sales) if (delCount[s.del] !== undefined) delCount[s.del]++;
       const delParts = Object.entries(DELIVERY).map(([k, v]) => ({ label: v.name, value: delCount[k], color: v.color }));
       const delTotal = delParts.reduce((a, p) => a + p.value, 0);
-      const delCard = chartCard('How it reaches customers', delTotal ? `${money(cur.delivery)} taken for delivery` : 'Only gift vouchers in this period',
+      const handNote = cur.hand ? ` Orders taken by hand aren’t in this.` : '';
+      const delCard = chartCard('How it reaches customers', (delTotal ? `${money(cur.delivery)} taken for delivery.` : 'No deliveries in this period.') + handNote,
         delTotal ? segmentedBar(delParts, (v) => plural(v, ['order', 'orders'])) : emptyState('🎁', 'Nothing to deliver'),
         null);
 
       // Busiest days and times
       const wd = [0, 0, 0, 0, 0, 0, 0]; const hours = new Array(24).fill(0);
-      for (const s of cur.sales) { wd[s.wd]++; hours[s.hour]++; }
+      for (const s of cur.sales) { wd[s.wd]++; if (!s.manual) hours[s.hour]++; }
       const maxWd = wd.indexOf(Math.max(...wd));
       let bestHour = 0, bestCount = -1;
       for (let i = 0; i < 24; i++) { const c = hours[i] + hours[(i + 1) % 24]; if (c > bestCount) { bestCount = c; bestHour = i; } }
       const hourText = (x) => { const v = x % 24; return v === 0 ? 'midnight' : v === 12 ? 'noon' : v < 12 ? `${v}am` : `${v - 12}pm`; };
-      const busyCard = chartCard('Busiest days', `${WEEKDAY_FULL[maxWd]}s are busiest. Most orders come in between ${hourText(bestHour)} and ${hourText(bestHour + 2)}.`,
+      const timed = cur.orders - cur.hand;
+      const busyCard = chartCard('Busiest days', `${WEEKDAY_FULL[maxWd]}s are busiest.` + (timed ? ` Most website orders come in between ${hourText(bestHour)} and ${hourText(bestHour + 2)}.` : ''),
         columnChart({ buckets: WEEKDAYS.map((d, i) => ({ label: d, long: WEEKDAY_FULL[i] + 's', value: wd[i], sub: null })), fmt: (v) => plural(v, ['order', 'orders']), axisFmt: (v) => num.format(Math.round(v)), height: 150, highlight: maxWd, ariaLabel: 'Orders by day of the week' }),
         makeTable(['Day', 'Orders'], WEEKDAYS.map((d, i) => [WEEKDAY_FULL[i], num.format(wd[i])]), [1]));
 
@@ -1332,17 +1370,17 @@
         h('div', { class: 'grid', style: 'margin-top:0' }, delCard, busyCard)));
 
       // Customers: one order here vs came back
-      const topCust = [...cur.emails].map(e => {
-        const c = customerByEmail.get(e);
-        const spent = cur.sales.filter(s => s.email === e).reduce((a, s) => a + s.net, 0);
+      const topCust = [...cur.people].map(e => {
+        const c = customerByKey.get(e);
+        const spent = cur.sales.filter(s => s.who === e).reduce((a, s) => a + s.net, 0);
         return { c, spent };
       }).sort((a, b) => b.spent - a.spent)[0];
       const custCard = h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Customers'), h('p', { class: 'hint' }, cur.emails.size ? `${pctText(ret / cur.emails.size)} came back for more` : 'No customer emails in this period'))),
-        cur.emails.size ? segmentedBar([{ label: 'First-time customers', value: cur.emails.size - ret, color: 'var(--s1)' }, { label: 'Came back', value: ret, color: 'var(--s2)' }], (v) => num.format(v)) : null,
+        h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Customers'), h('p', { class: 'hint' }, cur.people.size ? `${pctText(ret / cur.people.size)} came back for more` : 'No named customers in this period'))),
+        cur.people.size ? segmentedBar([{ label: 'First-time customers', value: cur.people.size - ret, color: 'var(--s1)' }, { label: 'Came back', value: ret, color: 'var(--s2)' }], (v) => num.format(v)) : null,
         topCust && topCust.c ? h('div', { style: 'margin-top:14px' },
           h('div', { class: 'section-title', style: 'margin-top:0' }, 'Top customer this period'),
-          h('button', { class: 'row-btn', type: 'button', onclick: () => openCustomer(topCust.c.email) },
+          h('button', { class: 'row-btn', type: 'button', onclick: () => openCustomer(topCust.c.key) },
             avatar(topCust.c), h('span', { class: 'row-main' }, h('span', { class: 'row-title', style: 'display:block' }, displayName(topCust.c)), h('span', { class: 'row-sub', style: 'display:block' }, plural(topCust.c.orders, ['order', 'orders']) + ' all time')),
             h('span', { class: 'row-end' }, h('span', { class: 'row-amt' }, money(topCust.spent))))) : null);
 
@@ -1397,7 +1435,7 @@
         h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'Latest sales'), h('p', { class: 'hint' }, 'Tap one to see the order'))),
         h('ul', { class: 'list' }, recent.map(s => h('li', null, saleRow(s)))))));
 
-      nodes.push(footNote());
+      nodes.push(handCard(), footNote());
       view.replaceChildren(...nodes);
     }
 
@@ -1406,7 +1444,7 @@
       return names.length > 2 ? `${names[0]} + ${names.length - 1} more` : names.join(' + ');
     }
     function saleRow(s) {
-      const c = s.email ? customerByEmail.get(s.email) : null;
+      const c = s.who ? customerByKey.get(s.who) : null;
       const who = c ? displayName(c) : (s.name || (s.items.some(i => i.cat === 'event_extras') ? 'Event guest' : 'Customer'));
       return h('button', { class: 'row-btn', type: 'button', onclick: () => openSale(s) },
         avatar(c || { name: who, email: s.email || who }),
@@ -1515,7 +1553,7 @@
           if (c.top) badges.push(h('span', { class: 'badge gold' }, '★ Top'));
           if (c.orders > 1) badges.push(h('span', { class: 'badge teal' }, `${c.orders}× customer`));
           else if (c.isNew) badges.push(h('span', { class: 'badge blue' }, 'New'));
-          ul.append(h('li', null, h('button', { class: 'row-btn', type: 'button', onclick: () => openCustomer(c.email) },
+          ul.append(h('li', null, h('button', { class: 'row-btn', type: 'button', onclick: () => openCustomer(c.key) },
             avatar(c),
             h('span', { class: 'row-main' },
               h('span', { class: 'row-title', style: 'display:block' }, displayName(c)),
@@ -1677,8 +1715,8 @@
       return /^\d{8,15}$/.test(d) ? d : null;
     }
     const COUNTRY = { GI: 'Gibraltar', GB: 'United Kingdom', ES: 'Spain' };
-    function openCustomer(email, push) {
-      const c = customerByEmail.get(email);
+    function openCustomer(key, push) {
+      const c = customerByKey.get(key);
       if (!c) return;
       openSheet('Customer', () => {
         const wa = whatsappNumber(c.phone);
@@ -1698,7 +1736,10 @@
             /^[a-z0-9._+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(c.email) ? h('a', { href: 'mailto:' + c.email, html: ICON.mail }, 'Email') : null,
             c.phone ? h('a', { href: 'tel:' + c.phone.replace(/[^\d+]/g, ''), html: ICON.phone }, 'Call') : null,
             wa ? h('a', { href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener noreferrer', html: ICON.chat }, 'WhatsApp') : null),
-          h('p', { class: 'small muted', style: 'margin:6px 2px 0; word-break:break-all' }, c.email, c.phone ? ` · ${c.phone}` : ''),
+          c.email || c.phone ? h('p', { class: 'small muted', style: 'margin:6px 2px 0; word-break:break-all' }, c.email, c.email && c.phone ? ` · ${c.phone}` : c.phone) : null,
+          c.hand ? h('p', { class: 'small muted', style: 'margin:6px 2px 0' }, c.hand === c.orders
+            ? `✋ All their orders were taken by hand, so there’s no email or phone saved.`
+            : `✋ ${plural(c.hand, ['order was', 'orders were'])} taken by hand, matched by their full name.`) : null,
           h('div', { class: 'stats4' },
             statBox('Total spent', money(c.total)), statBox('Orders', num.format(c.orders)),
             statBox('Average order', money(Math.round(c.total / c.orders))), statBox('Last order', ago(c.last))));
@@ -1730,7 +1771,9 @@
       const ask = () => {
         const yes = h('button', { class: 'danger-btn', type: 'button', onclick: go }, 'Yes, remove their details');
         box.replaceChildren(
-          h('p', null, `This takes ${displayName(c)}’s name, email, phone and town out of the dashboard for good. Their sales still count in your totals. Stripe, and any of their orders still in admin, keep their own copies.`),
+          h('p', null, c.email
+            ? `This takes ${displayName(c)}’s name, email, phone and town out of the dashboard for good, and their name from orders taken by hand under the same full name. Their sales still count in your totals. Stripe, and any of their orders still in admin, keep their own copies.`
+            : `This takes ${displayName(c)}’s name out of the dashboard, and keeps it out if you upload a spreadsheet with the name spelt the same way. Their sales still count in your totals. Your own spreadsheet isn’t changed.`),
           h('div', { class: 'forget-actions' }, yes, h('button', { class: 'plain-btn', type: 'button', onclick: () => { start(); box.querySelector('button').focus(); } }, 'Keep them')));
         yes.focus();
       };
@@ -1741,7 +1784,7 @@
         const yes = e.currentTarget;
         box.querySelectorAll('button').forEach(b => b.setAttribute('aria-disabled', 'true'));
         try {
-          await api('POST', '?forget=1', { email: c.email });
+          await api('POST', '?forget=1', c.email ? { email: c.email } : { ck: c.key });
           closeSheet();
           setStatus('✓ Customer’s details removed', { hideAfter: 5000 });
           load();
@@ -1762,7 +1805,7 @@
     function orderCard(s, showCustomer) {
       const card = h('article', { class: 'order-card' });
       card.append(h('div', { class: 'order-top' },
-        h('div', null, h('div', { style: 'font-weight:700' }, dateTimeFmt.format(new Date(s.at))), h('div', { class: 'faint small' }, ago(s.at))),
+        h('div', null, h('div', { style: 'font-weight:700' }, (s.manual ? dateFmt : dateTimeFmt).format(new Date(s.at))), h('div', { class: 'faint small' }, ago(s.at))),
         h('div', { class: 'row-amt', style: 'font-size:17px' }, money(s.net))));
       const items = h('ul', { class: 'order-items' });
       for (const it of s.items) {
@@ -1780,11 +1823,12 @@
       if (s.refundP) meta.push(h('span', { class: 'badge red' }, s.refundP >= s.total ? 'Refunded' : `Refunded ${money(s.refundP)}`));
       if (s.items.length > 1) meta.push(h('span', { class: 'badge' }, `Basket of ${s.items.length}`));
       if (s.src === 'stripe') meta.push(h('span', { class: 'badge' }, 'From Stripe’s records'));
+      if (s.manual) meta.push(h('span', { class: 'badge blue' }, '✋ Taken by hand'));
       if (s.eventId && data.eventName.get(s.eventId)) meta.push(h('span', { class: 'badge' }, `🎪 ${data.eventName.get(s.eventId)}`));
       if (meta.length) card.append(h('div', { class: 'order-meta' }, meta));
-      if (showCustomer && s.email && customerByEmail.get(s.email)) {
-        const c = customerByEmail.get(s.email);
-        card.append(h('button', { class: 'row-btn', type: 'button', style: 'margin-top:10px; border-top:1px solid var(--line); border-radius:0 0 12px 12px', onclick: () => openCustomer(s.email, true) },
+      if (showCustomer && s.who && customerByKey.get(s.who)) {
+        const c = customerByKey.get(s.who);
+        card.append(h('button', { class: 'row-btn', type: 'button', style: 'margin-top:10px; border-top:1px solid var(--line); border-radius:0 0 12px 12px', onclick: () => openCustomer(s.who, true) },
           avatar(c), h('span', { class: 'row-main' }, h('span', { class: 'row-title', style: 'display:block' }, displayName(c)), h('span', { class: 'row-sub', style: 'display:block' }, `${plural(c.orders, ['order', 'orders'])} · ${money(c.total)} all time`)),
           h('span', { class: 'faint', 'aria-hidden': 'true' }, '›')));
       }
@@ -1794,6 +1838,403 @@
     function openSale(s) {
       const inSheet = !!sheetEls;
       openSheet('Order', () => orderCard(s, true), inSheet);
+    }
+
+    // ── Orders taken by hand ─────────────────────────────────────────────────
+    // A spreadsheet (Excel .xlsx or .csv) is read here in the browser; only its rows go to the
+    // server, which keeps them apart from real orders (admin, printing and emails never see them)
+    function handCard() {
+      const m = data.manual;
+      return h('div', { class: 'grid' }, h('section', { class: 'card hand-card' },
+        h('div', { class: 'hand-text' },
+          h('h2', null, '✋ Orders taken by hand'),
+          h('p', null, m
+            ? `${plural(m.orders, ['order', 'orders'])} from ${m.file || 'your spreadsheet'}${m.savedAt ? ', added ' + dateFmt.format(new Date(m.savedAt)) : ''}. They count in your sales and customers, but never go into admin, so nothing is made, emailed or charged.`
+            : 'Took orders on Instagram or in person? Add them from a spreadsheet so they count here too.')),
+        h('button', { class: 'ghost-btn', type: 'button', onclick: openHandSheet }, m ? 'Update or remove' : 'Add a spreadsheet')));
+    }
+
+    const userErr = (text) => { const e = new Error(text); e.userText = text; return e; };
+    const NOT_SHEET = 'That doesn’t look like an Excel spreadsheet. Please choose an .xlsx or .csv file.';
+
+    // The files inside an .xlsx (a zip) whose names pass `wanted` -> Map(name -> text)
+    async function unzip(buf, wanted) {
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      let end = -1;
+      for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+      if (end < 0) throw userErr(NOT_SHEET);
+      const count = dv.getUint16(end + 10, true);
+      let p = dv.getUint32(end + 16, true);
+      const utf8 = new TextDecoder('utf-8');
+      const out = new Map();
+      for (let n = 0; n < count; n++) {
+        if (p + 46 > buf.length || dv.getUint32(p, true) !== 0x02014b50) throw userErr(NOT_SHEET);
+        const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+        const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), noteLen = dv.getUint16(p + 32, true), at = dv.getUint32(p + 42, true);
+        const name = utf8.decode(buf.subarray(p + 46, p + 46 + nameLen));
+        p += 46 + nameLen + extraLen + noteLen;
+        if (!wanted(name)) continue;
+        if (at + 30 > buf.length || dv.getUint32(at, true) !== 0x04034b50) throw userErr(NOT_SHEET);
+        const start = at + 30 + dv.getUint16(at + 26, true) + dv.getUint16(at + 28, true);
+        const raw = buf.subarray(start, start + size);
+        let bytes;
+        if (method === 0) bytes = raw;
+        else if (method === 8) {
+          let ds = null;
+          try { ds = new DecompressionStream('deflate-raw'); } catch { ds = null; }
+          if (!ds) throw userErr('This browser can’t open .xlsx files. Please update it, or save the spreadsheet as .csv and try again.');
+          bytes = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(ds)).arrayBuffer());
+        } else throw userErr(NOT_SHEET);
+        out.set(name, utf8.decode(bytes));
+      }
+      return out;
+    }
+    const xmlDoc = (text) => {
+      const d = new DOMParser().parseFromString(text, 'application/xml');
+      if (d.getElementsByTagName('parsererror').length) throw userErr(NOT_SHEET);
+      return d;
+    };
+    const tagsIn = (node, name) => [...node.getElementsByTagNameNS('*', name)];
+    const kids = (node, name) => [...node.children].filter(x => x.localName === name);
+    function colIndex(ref) {
+      const letters = /^[A-Z]+/i.exec(ref || '');
+      if (!letters) return -1;
+      let n = 0;
+      for (const ch of letters[0].toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64;
+      return n - 1;
+    }
+    // .xlsx -> { sheets: [[{ rn, cells }]], date1904 }
+    async function readXlsx(buf) {
+      const files = await unzip(buf, (n) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/i.test(n));
+      const wbText = files.get('xl/workbook.xml');
+      if (!wbText) throw userErr(NOT_SHEET);
+      const wb = xmlDoc(wbText);
+      const pr = tagsIn(wb, 'workbookPr')[0];
+      const date1904 = !!pr && /^(1|true)$/i.test(pr.getAttribute('date1904') || '');
+      const rels = new Map();
+      const relText = files.get('xl/_rels/workbook.xml.rels');
+      if (relText) for (const r of tagsIn(xmlDoc(relText), 'Relationship')) rels.set(r.getAttribute('Id'), r.getAttribute('Target') || '');
+      const shared = files.get('xl/sharedStrings.xml')
+        ? tagsIn(xmlDoc(files.get('xl/sharedStrings.xml')), 'si').map(si => tagsIn(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join(''))
+        : [];
+      const sheets = [];
+      for (const sh of tagsIn(wb, 'sheet')) {
+        const rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id');
+        let target = rels.get(rid) || '';
+        target = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+        const text = files.get(target);
+        if (!text) continue;
+        const doc = xmlDoc(text);
+        const rows = [];
+        let last = 0;
+        for (const row of tagsIn(doc, 'row')) {
+          const rn = Number(row.getAttribute('r')) || last + 1;
+          last = rn;
+          const cells = [];
+          let ci = 0;
+          for (const c of kids(row, 'c')) {
+            const at = colIndex(c.getAttribute('r'));
+            if (at >= 0) ci = at;
+            if (ci > 60) break;
+            const t = c.getAttribute('t') || 'n';
+            const v = kids(c, 'v')[0]?.textContent ?? '';
+            let val = null;
+            if (t === 's') val = shared[Number(v)] ?? null;
+            else if (t === 'inlineStr') val = tagsIn(c, 't').map(x => x.textContent).join('');
+            else if (t === 'str' || t === 'd') val = v;
+            else if (t === 'b') val = v === '1' ? 'TRUE' : 'FALSE';
+            else if (t === 'n' && v !== '') val = Number(v);
+            cells[ci] = val === '' ? null : val;
+            ci++;
+          }
+          rows.push({ rn, cells });
+          if (rows.length > 5000) break;
+        }
+        // Merged cells (a name typed once beside several rows) count on every row they cover
+        const byRn = new Map(rows.map(r => [r.rn, r]));
+        for (const mc of tagsIn(doc, 'mergeCell')) {
+          const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/i.exec(mc.getAttribute('ref') || '');
+          if (!m) continue;
+          const c1 = colIndex(m[1]), r1 = +m[2], c2 = Math.min(colIndex(m[3]), 60), r2 = Math.min(+m[4], r1 + 500);
+          const v = byRn.get(r1)?.cells[c1];
+          if (v === null || v === undefined) continue;
+          for (let r = r1; r <= r2; r++) {
+            const row = byRn.get(r);
+            if (!row) continue;
+            for (let c = c1; c <= c2; c++) if (row.cells[c] === null || row.cells[c] === undefined) row.cells[c] = v;
+          }
+        }
+        sheets.push({ name: sh.getAttribute('name') || '', rows });
+      }
+      return { sheets, date1904 };
+    }
+    // .csv -> the same shape (commas, semicolons or tabs; quotes as Excel writes them)
+    function readCsv(text) {
+      text = text.replace(/^﻿/, '');
+      const first = text.split(/\r?\n/, 1)[0];
+      const delim = [',', ';', '\t'].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+      const rows = [];
+      let row = [], cell = '', q = false;
+      const endRow = () => { row.push(cell); rows.push({ rn: rows.length + 1, cells: row.map(x => (x.trim() === '' ? null : x)) }); row = []; cell = ''; };
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) {
+          if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch;
+        } else if (ch === '"' && cell.trim() === '') { q = true; cell = ''; }
+        else if (ch === delim) { row.push(cell); cell = ''; }
+        else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; endRow(); if (rows.length > 5000) break; }
+        else cell += ch;
+      }
+      if (cell !== '' || row.length) endRow();
+      if (q) throw userErr('There’s a quote mark (") in that file that’s never closed, so I can’t tell where the rows end. Please check it and try again.');
+      return { sheets: [{ name: '', rows }], date1904: false };
+    }
+
+    // Which column is which, from the heading row
+    // Best name first: with both "Price" and "Total", the total (what they paid for the row) wins
+    const HEADINGS = {
+      date: ['date', 'orderdate', 'dateordered', 'day', 'ordered', 'when'],
+      name: ['name', 'customer', 'customername', 'fullname', 'client', 'buyer', 'who'],
+      item: ['item', 'items', 'product', 'products', 'itemordered', 'description', 'what'],
+      qty: ['qty', 'quantity', 'qnty', 'qt', 'howmany', 'pcs', 'pieces'],
+      cost: ['cost', 'total', 'totalcost', 'totalprice', 'amountpaid', 'amount', 'paid', 'value', 'money', 'sale', 'price'],
+      part: ['3d', '3dpart', '3dprinted', '3dprint', 'part'],
+      colour: ['colour', 'color', 'colours', 'colors', 'colour3d'],
+    };
+    function headingOf(v) {
+      if (typeof v !== 'string') return null;
+      const k = v.toLowerCase().replace(/[^a-z0-9]/g, ''); // "Cost (£)" -> "cost"
+      for (const [field, names] of Object.entries(HEADINGS)) { const i = names.indexOf(k); if (i >= 0) return { field, rank: i }; }
+      return null;
+    }
+    const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    function ymd(y, m, d) {
+      const k = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const t = Date.parse(k + 'T00:00:00Z');
+      return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === k ? k : '';
+    }
+    // No year given: the latest such day that isn't after today
+    function lastSuch(mo, d) {
+      const t = todayKey();
+      const y = +t.slice(0, 4);
+      const k = ymd(y, mo, d);
+      return k && k <= t ? k : ymd(y - 1, mo, d);
+    }
+    // "2/12/2026" (day first, as in the UK), "2026-12-02", "2026/12/02", "2 Dec 2026", "2-Dec-26",
+    // "December 2, 2026", or "2/12" and "2-Dec" (the latest one not after today)
+    function textDate(s) {
+      s = String(s).trim();
+      let m;
+      if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s))) return ymd(+m[1], +m[2], +m[3]);
+      if ((m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(s))) {
+        let d = +m[1], mo = +m[2];
+        if (mo > 12 && d <= 12) [d, mo] = [mo, d]; // clearly month first ("12/25/2026")
+        if (!m[3]) return lastSuch(mo, d);
+        return ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], mo, d);
+      }
+      if ((m = /^(?:[a-z]+,?\s+)?([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?(?:\s+(\d{4}))?$/i.exec(s))) {
+        const mo = MONTH_NAMES.indexOf(m[1].slice(0, 3).toLowerCase()) + 1;
+        if (mo) return m[3] ? ymd(+m[3], mo, +m[2]) : lastSuch(mo, +m[2]);
+      }
+      if ((m = /^(?:[a-z]+,?\s+)?(\d{1,2})(?:st|nd|rd|th)?[\s/.-]*([a-z]{3,9})\.?(?:[\s/.,-]+(\d{2}|\d{4}))?$/i.exec(s))) {
+        const mo = MONTH_NAMES.indexOf(m[2].slice(0, 3).toLowerCase()) + 1;
+        if (!mo) return '';
+        if (m[3]) return ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], mo, +m[1]);
+        return lastSuch(mo, +m[1]);
+      }
+      return '';
+    }
+    const serialDate = (n, date1904) => {
+      const ms = Date.UTC(1899, 11, 30) + (Math.floor(n) + (date1904 ? 1462 : 0)) * 86400000;
+      return new Date(ms).toISOString().slice(0, 10);
+    };
+    const cellText = (v) => (v === null || v === undefined ? '' : String(v).replace(/\s+/g, ' ').trim());
+    // "£5.50", "5.5", "1,234.50", and with a decimal comma "12,50" or "1.234,50"
+    function cellPence(v) {
+      if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : null;
+      let t = cellText(v).replace(/[£$€\s]|gbp|eur/gi, '');
+      if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+      else if (/^\d+,\d{1,2}$/.test(t)) t = t.replace(',', '.');
+      else t = t.replace(/,/g, '');
+      if (!/^\d+(\.\d+)?$/.test(t)) return null;
+      return Math.round(parseFloat(t) * 100);
+    }
+    function cellQty(v) { // the first number only ("2 packs of 6" -> 2)
+      const m = typeof v === 'number' ? [String(v)] : /\d+(\.\d+)?/.exec(cellText(v));
+      const n = m ? parseFloat(m[0]) : NaN;
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+    }
+    const TOTAL_ROW = /^(grand\s+)?(sub\s*-?\s*)?totals?\b/i;
+    // A spreadsheet file -> rows to send: [{ row, date, name, item, qty, cost (pence), part, colour }]
+    async function readSheetFile(file) {
+      const lower = file.name.toLowerCase();
+      if (file.size > 5 * 1024 * 1024) throw userErr('That file is too big. Please choose one under 5 MB.');
+      if (lower.endsWith('.numbers')) throw userErr('Please export it from Numbers as Excel (.xlsx) or CSV first.');
+      if (lower.endsWith('.xls')) throw userErr('That’s an older Excel file (.xls). Please save it as .xlsx and try again.');
+      const buf = new Uint8Array(await file.arrayBuffer());
+      let book;
+      if (buf[0] === 0x50 && buf[1] === 0x4b) book = await readXlsx(buf);
+      else if (/\.(csv|txt)$/.test(lower) || file.type === 'text/csv') {
+        // Excel on Windows saves CSV in its own older text format, not UTF-8
+        let text;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { text = new TextDecoder('windows-1252').decode(buf); }
+        book = readCsv(text);
+      }
+      else throw userErr(NOT_SHEET);
+      const out = [];
+      const used = [];
+      for (const { name: sheetName, rows } of book.sheets) {
+        let head = null;
+        for (let i = 0; i < Math.min(rows.length, 15) && !head; i++) {
+          const map = {}, rank = {};
+          rows[i].cells.forEach((v, j) => { const f = headingOf(v); if (f && !(rank[f.field] <= f.rank)) { map[f.field] = j; rank[f.field] = f.rank; } });
+          if (map.name !== undefined && map.item !== undefined && map.cost !== undefined) head = { at: i, map };
+        }
+        if (!head) continue;
+        used.push(sheetName);
+        const before = out.length;
+        const get = (r, f) => (head.map[f] === undefined ? null : r.cells[head.map[f]]);
+        for (const r of rows.slice(head.at + 1)) {
+          const d = get(r, 'date');
+          const row = {
+            row: r.rn,
+            date: typeof d === 'number' ? (d > 20000 && d < 80000 ? serialDate(d, book.date1904) : '') : d ? textDate(d) : '',
+            name: cellText(get(r, 'name')).slice(0, 80),
+            item: cellText(get(r, 'item')).slice(0, 80),
+            qty: cellQty(get(r, 'qty')),
+            cost: cellPence(get(r, 'cost')),
+            part: cellText(get(r, 'part')).slice(0, 40),
+            colour: cellText(get(r, 'colour')).slice(0, 80),
+            sheet: sheetName.slice(0, 31),
+          };
+          // A row with only a price, or one called "Total", adds up the others: not an order
+          if (!row.name && !row.item) continue;
+          if (TOTAL_ROW.test(row.name) || TOTAL_ROW.test(row.item)) continue;
+          out.push(row);
+        }
+        if (out.length === before) used.pop();
+        if (out.length > 2000) throw userErr('That’s more than 2,000 orders. Please split the spreadsheet into smaller ones.');
+      }
+      if (!used.length) throw userErr('I couldn’t find a row of headings with Name, Item and Cost. Please check the top row of your spreadsheet.');
+      // Only name the tab in messages when orders came from more than one
+      if (used.length === 1) for (const r of out) r.sheet = '';
+      return out;
+    }
+
+    function openHandSheet() {
+      openSheet('Orders taken by hand', () => {
+        const m = data.manual;
+        const status = h('div', { class: 'hand-status', role: 'status', 'aria-live': 'polite' });
+        const result = h('div');
+        const input = h('input', { type: 'file', id: 'hand-file', accept: '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv', 'aria-describedby': 'hand-help' });
+        const pick = h('label', { class: 'file-pick', html: ICON.download }, input);
+        pick.append(m ? 'Choose the updated spreadsheet' : 'Choose your spreadsheet');
+        let busy = false;
+        input.addEventListener('change', async () => {
+          const f = input.files && input.files[0];
+          if (!f || busy) return;
+          busy = true;
+          result.replaceChildren();
+          status.className = 'hand-status';
+          status.textContent = `Reading ${f.name}…`;
+          try {
+            const rows = await readSheetFile(f);
+            const res = await api('POST', '?manual=check', { file: f.name, rows });
+            status.textContent = `Read ${f.name}. Please check what I found below.`;
+            showPreview(f.name, rows, res);
+          } catch (err) {
+            status.className = 'hand-status bad';
+            status.textContent = err.code === 401 ? 'Your admin key didn’t work. Please lock this device and unlock it again.'
+              : err.userText || 'That file couldn’t be read. Please check it’s the right spreadsheet and try again.';
+          } finally {
+            busy = false;
+            input.value = '';
+          }
+        });
+        const showPreview = (file, rows, res) => {
+          const name = (k) => (res.cats && res.cats[k] ? res.cats[k].emoji + ' ' + res.cats[k].name : cat(k).emoji + ' ' + cat(k).name);
+          const span = res.from === res.to ? dayLabel(res.from, true) : `${dayLabel(res.from, res.from.slice(0, 4) !== res.to.slice(0, 4))} to ${dayLabel(res.to, true)}`;
+          const addText = res.orders === 1 ? 'Add this order' : `Add these ${num.format(res.orders)} orders`;
+          const add = h('button', { class: 'primary-btn', type: 'button' }, addText);
+          const saveMsg = h('div', { class: 'hand-status', role: 'alert' });
+          let saving = false;
+          add.addEventListener('click', async () => {
+            if (saving) return;
+            saving = true;
+            add.setAttribute('aria-disabled', 'true');
+            add.textContent = 'Adding…';
+            try {
+              await api('POST', '?manual=save', { file, rows });
+              closeSheet();
+              setStatus(`✓ ${plural(res.orders, ['order', 'orders'])} taken by hand added`, { hideAfter: 6000 });
+              load();
+            } catch (err) {
+              saving = false;
+              add.removeAttribute('aria-disabled');
+              add.textContent = addText;
+              saveMsg.className = 'hand-status bad';
+              saveMsg.textContent = err.userText || 'That didn’t save. Please try again.';
+            }
+          });
+          result.replaceChildren(...[
+            h('div', { class: 'section-title' }, 'What I found'),
+            h('div', { class: 'stats4', style: 'margin-top:0' },
+              statBox('Orders', num.format(res.orders)), statBox('Customers', num.format(res.customers)),
+              statBox('Money', money(res.total)), statBox('Rows read', num.format(res.rows))),
+            h('p', { class: 'small muted', style: 'margin:0 2px' }, `From ${span}. Rows for the same person on the same day count as one order.`),
+            h('div', { class: 'section-title' }, 'Products'),
+            h('ul', { class: 'prod-lines' }, res.products.map(p => h('li', null, h('span', null, name(p.cat)), h('span', null, `${num.format(p.qty)} · ${money(p.total)}`)))),
+            h('div', { class: 'section-title' }, res.warnings.length ? 'Please check' : 'All clear'),
+            res.warnings.length
+              ? h('ul', { class: 'check-list' }, res.warnings.map(w => h('li', null, w.text)))
+              : h('p', { class: 'small muted', style: 'margin:0 2px' }, 'Every row read cleanly.'),
+            m ? h('p', { class: 'small muted', style: 'margin:14px 2px 0' }, `This replaces the ${plural(m.orders, ['order', 'orders'])} from ${m.file || 'last time'}.`) : null,
+            add, saveMsg].filter(Boolean));
+        };
+        const wrap = h('div', null,
+          m ? h('p', { style: 'margin:0 0 6px' }, `Now showing ${plural(m.orders, ['order', 'orders'])} from ${m.file || 'your spreadsheet'}${m.savedAt ? ' (added ' + dateFmt.format(new Date(m.savedAt)) + ')' : ''}.`) : null,
+          h('p', { id: 'hand-help', class: 'muted', style: 'margin:0; font-size:14px; line-height:1.5' }, 'Upload an Excel spreadsheet (.xlsx) or a .csv file. Uploading again replaces the last one, so keep adding to the same spreadsheet. These orders never go into admin, so nothing is made, emailed or charged.'),
+          h('ul', { class: 'help-list' },
+            h('li', null, 'The top row needs headings: ', h('b', null, 'Date, Name, Item, Qty, Cost'), '. Cost is what they paid for that row.'),
+            h('li', null, h('b', null, 'Colour'), ' is optional, for example “bronze” or “1 x green 2 x red”.'),
+            h('li', null, 'A row with no date uses the date above it.')),
+          pick, status, result);
+        if (m) wrap.append(handRemoveBox(m));
+        return wrap;
+      });
+    }
+    function handRemoveBox(m) {
+      const box = h('div', { class: 'forget' });
+      const start = () => box.replaceChildren(h('button', { class: 'link-btn', type: 'button', onclick: ask }, 'Take these orders out of the dashboard…'));
+      const ask = () => {
+        const yes = h('button', { class: 'danger-btn', type: 'button', onclick: go }, 'Yes, take them out');
+        box.replaceChildren(
+          h('p', null, `This takes the ${plural(m.orders, ['order', 'orders'])} taken by hand out of your sales and customers. Your spreadsheet isn’t changed, and you can upload it again any time.`),
+          h('div', { class: 'forget-actions' }, yes, h('button', { class: 'plain-btn', type: 'button', onclick: () => { start(); box.querySelector('button').focus(); } }, 'Keep them')));
+        yes.focus();
+      };
+      let busy = false;
+      const go = async (e) => {
+        if (busy) return;
+        busy = true;
+        const yes = e.currentTarget;
+        box.querySelectorAll('button').forEach(b => b.setAttribute('aria-disabled', 'true'));
+        try {
+          await api('POST', '?manual=remove');
+          closeSheet();
+          setStatus('✓ Orders taken by hand removed', { hideAfter: 5000 });
+          load();
+        } catch {
+          busy = false;
+          box.querySelectorAll('button').forEach(b => b.removeAttribute('aria-disabled'));
+          let alert = box.querySelector('[role=alert]');
+          if (!alert) { alert = h('p', { role: 'alert', style: 'color:var(--down);margin-top:10px' }); box.append(alert); }
+          alert.textContent = 'That didn’t work. Please try again.';
+          yes.focus();
+        }
+      };
+      start();
+      return box;
     }
 
     // ── Visitors: the site's own visit stats (/api/admin-journeys) ──────────

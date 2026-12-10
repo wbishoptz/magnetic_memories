@@ -583,3 +583,271 @@ export function buildSales({ rows, sessions, refunds, vouchers }) {
   sales.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return sales;
 }
+
+// ─── Orders taken by hand ───────────────────────────────────────────────────
+// Walter keeps a spreadsheet of orders taken outside the website (Instagram, in person). The
+// dashboard reads it in the browser and sends its rows here; they are kept in their own KV key
+// (insights:manual), never as orders, so admin, printing, emails and Stripe never see them.
+// Each upload replaces the last one. Rows are turned into sales each time the dashboard loads.
+
+export const MANUAL_MAX_ROWS = 2000;
+const MANUAL_MAX_PENCE = 1000000; // £10,000 on one row
+const MANUAL_MAX_COLOURS = 100;   // colours counted on one row
+
+// A name as one key: lower case, letters, digits, & ' and single spaces
+export function nameKey(v) {
+  return text(v, 80).normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}&' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const isDay = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(v + 'T00:00:00Z');
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v && v >= '2015-01-01';
+};
+
+const TOTAL_ROW = /^(grand\s+)?(sub\s*-?\s*)?totals?\b/i;
+
+// One row as the browser sent it -> a clean row, or null for a blank one (or a total)
+export function cleanManualRow(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const qty = Number(x.qty);
+  const cost = Number(x.cost);
+  const row = {
+    row: Math.max(0, Math.min(1000000, int(x.row))),
+    date: isDay(x.date) ? x.date : '',
+    name: text(x.name, 80),
+    item: text(x.item, 80),
+    qty: Number.isFinite(qty) && qty >= 1 ? Math.min(10000, Math.round(qty)) : 0, // 0: none given
+    cost: x.cost !== null && x.cost !== '' && Number.isFinite(cost) && cost >= 0 ? Math.min(MANUAL_MAX_PENCE, Math.round(cost)) : null,
+    part: text(x.part, 40),
+    colour: text(x.colour, 80),
+    sheet: text(x.sheet, 31),
+  };
+  // A row with only a price is a total, not an order; so is one called "Total"
+  if (!row.name && !row.item) return null;
+  if (TOTAL_ROW.test(row.name) || TOTAL_ROW.test(row.item)) return null;
+  return row;
+}
+
+// Colours as the shop names them, so hand-taken and website orders count together
+const KNOWN_COLOURS = ['red', 'green', 'blue', 'yellow', 'pink', 'bronze', 'white', 'black', 'purple', 'orange',
+  'gold', 'silver', 'grey', 'gray', 'brown', 'cyan', 'tan', 'natural', 'olive', 'white marble', 'sparkle red',
+  'sparkle blue', 'sunflower yellow', 'grass green', 'matte white', 'matte black', 'black walnut', 'silky bronze',
+  'love red', 'lilac', 'lavender', 'mint', 'teal', 'navy', 'beige', 'cream', 'rose gold', 'rose', 'coral',
+  'turquoise', 'maroon', 'burgundy', 'peach', 'ivory', 'clear', 'transparent', 'rainbow', 'copper', 'magenta',
+  'violet', 'lime', 'khaki', 'mustard', 'aqua', 'sky blue', 'light blue', 'dark blue', 'baby blue', 'baby pink',
+  'hot pink', 'light pink', 'dark green', 'light green', 'glow', 'glitter', 'marble'];
+const COLOUR_ALIAS = { 'marble white': 'white marble', marble: 'white marble', 'yelow': 'yellow' };
+const LONGEST_FIRST = [...KNOWN_COLOURS, ...Object.keys(COLOUR_ALIAS)].sort((a, b) => b.length - a.length);
+function oneEdit(a, b) { // true if a and b differ by one letter added, removed or changed
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) === 1;
+}
+const titleCase = (s) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase()); // "White Marble", as the shop pages write it
+export function colourName(v) {
+  let s = text(v, 30).toLowerCase().replace(/[^a-z '&-]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length < 3 || s.length > 24) return '';
+  if (Object.hasOwn(COLOUR_ALIAS, s)) s = COLOUR_ALIAS[s];
+  if (!KNOWN_COLOURS.includes(s) && s.length >= 4) s = KNOWN_COLOURS.find(k => oneEdit(s, k)) || s; // "bronz"
+  return titleCase(s);
+}
+
+// "bronze" (every piece), "1 x Green 2 x Red", "2 red, 1 green", "red x2 green x1" -> one colour
+// per piece. Colours the shop knows are found anywhere in the text; something else is kept as
+// typed only when it's a few plain words with no numbers ("lilac"). [] when it can't be read.
+export function manualColours(raw, qty) {
+  const s = text(raw, 80).toLowerCase().replace(/[×*]/g, 'x');
+  if (!s) return [];
+  const every = (name) => Array.from({ length: Math.min(MANUAL_MAX_COLOURS, Math.max(1, qty)) }, () => name);
+  // Swap each known colour (longest first, whole words only) for a marker: "§3§"
+  const names = [];
+  let marked = ` ${s} `;
+  for (const k of LONGEST_FIRST) {
+    const re = new RegExp(`(?<=[^a-z§])${k.replace(/ /g, '\\s+')}(?=[^a-z§])`, 'g');
+    marked = marked.replace(re, () => { names.push(titleCase(COLOUR_ALIAS[k] || k)); return ` §${names.length - 1}§ `; });
+  }
+  if (!names.length) {
+    // A typo of a known colour ("bronz"), or a plain colour name the shop doesn't list ("lilac")
+    if (/\d/.test(s) || s.split(' ').length > 3) return [];
+    const one = colourName(s);
+    return one ? every(one) : [];
+  }
+  // "2 x red", "2 red", "1x blue" count before; "red x2" counts after
+  const tokens = marked.match(/§\d+§|\d+x(?![a-z])|\d+[a-z]+|\d+|x|[a-z]+/g) || [];
+  const found = [];
+  let num = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (/^§\d+§$/.test(t)) {
+      let n = num;
+      if (tokens[i + 1] === 'x' && /^\d+$/.test(tokens[i + 2] || '')) { n = Number(tokens[i + 2]); i += 2; }
+      found.push({ name: names[Number(t.slice(1, -1))], n });
+      num = null;
+    } else if (/^\d+x?$/.test(t)) num = parseInt(t, 10);
+    else if (t !== 'x') num = null;
+  }
+  if (found.every(f => f.n === null)) return found.length === 1 ? every(found[0].name) : found.map(f => f.name).slice(0, MANUAL_MAX_COLOURS);
+  const out = [];
+  for (const f of found) for (let j = 0; j < (f.n ?? 1) && out.length < MANUAL_MAX_COLOURS; j++) out.push(f.name);
+  return out;
+}
+
+// What a typed item is: one of the shop's own products where it plainly is one, otherwise a
+// product of its own named as typed ("Halloween colouring kit")
+const MANUAL_PRODUCTS = [
+  [/\bsnap/, 'snap_in'],
+  [/\blarge\b.*\bmagnets?\b/, 'large_magnets'],
+  [/\b(card magnets?|magnet cards?)\b/, 'magnet_cards'],
+  [/\bbauble cards?\b/, 'bauble_cards'],
+  [/\bkey ?rings?\b/, 'keyrings'],
+  [/\bheart bud/, 'heart_buddy'],
+  [/\bletters? from santa\b|\bsanta letters?\b/, 'santa_letters'],
+  [/\bcolou?r (and|&) wipe\b|\bchristmas colou?r(ing)? (packs?|sets?)\b/, 'colour_wipe'],
+  [/\bcolou?r[- ]in ornaments?\b/, 'ornaments'],
+  [/\b(gift )?vouchers?\b/, 'voucher'],
+  [/(?<!monster )\bframes?\b/, 'frames'],                       // monster frames are their own thing
+  [/\b50\s*mm\b|(?<!round )\bmagnets?\b/, 'photo_magnets'],     // so are round magnets
+  // Last, so "birthday magnets" stay magnets: a booked event
+  [/\b(wedding|prom|party|christening|communion|birthday|events?)\b/, 'events'],
+];
+const singular = (w) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+const tidy = (s) => capital(text(s, 60));
+function ownProduct(item) {
+  const words = nameKey(item).split(' ').filter(Boolean).map(singular);
+  if (!words.length) return null;
+  const key = 'h:' + words.join('-').slice(0, 40);
+  const last = words[words.length - 1];
+  const unit = /^[a-z]{2,}$/.test(last) ? [last, /(s|x|ch|sh)$/.test(last) ? last + 'es' : last + 's'] : ['item', 'items'];
+  const k = words.join(' ');
+  const emoji = /halloween|pumpkin/.test(k) ? '🎃' : /santa|christmas/.test(k) ? '🎅' : /frame/.test(k) ? '🖼️'
+    : /magnet/.test(k) ? '🧲' : /colou?r|kit|pack|craft/.test(k) ? '🖍️' : '📦';
+  return { key, cat: { name: tidy(item), unit, emoji } };
+}
+
+// One row -> an item for a sale, and its product (for products the shop doesn't list)
+function manualItem(r, qty) {
+  const k = nameKey(r.item);
+  const found = k ? MANUAL_PRODUCTS.find(([re]) => re.test(k)) : null;
+  const cols = manualColours(r.colour, qty);
+  const label = r.item ? tidy(r.item) : 'Something taken by hand';
+  if (found && found[1] === 'events') {
+    // A booked event: one booking (the number on the row stays in its name)
+    return { item: { id: null, cat: 'events', label: qty > 1 ? `${label} (${qty})` : label, qty: 1, pack: '', opts: [], cols, list: r.cost || 0, net: 0, status: null } };
+  }
+  const own = found ? null : ownProduct(r.item) || ownProduct('Other');
+  return {
+    item: { id: null, cat: found ? found[1] : own.key, label: qty > 1 ? `${qty} × ${label}` : label, qty, pack: '', opts: [], cols, list: r.cost || 0, net: 0, status: null },
+    own,
+  };
+}
+
+const dayText = (d) => { const [y, m, dd] = d.split('-'); return `${Number(dd)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m) - 1]} ${y}`; };
+
+// Clean rows -> { sales, cats, warnings, used }
+//   sales: one per person per day (rows with no name are a sale each), shaped like buildSales'
+//   cats:  products the shop doesn't list, { key: { name, unit, emoji } }
+//   warnings: [{ row, text }] for anything Walter should check
+// today: 'YYYY-MM-DD' (rows dated after it are left out)
+export function manualSales(rows, today) {
+  const warnings = [];
+  const warn = (r, t) => { if (warnings.length < 200) warnings.push({ row: r.row, text: t }); };
+  const at = (r) => `Row ${r.row}${r.sheet ? ` on “${r.sheet}”` : ''}`;
+  let sheet = null;
+  const groups = new Map();
+  const cats = {};
+  let lastDate = '', used = 0;
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || typeof r !== 'object') continue;
+    if (r.sheet !== sheet) { sheet = r.sheet; lastDate = ''; }
+    let date = r.date;
+    if (!date) {
+      if (!lastDate) { warn(r, `${at(r)} has no date, so it’s been left out.`); continue; }
+      date = lastDate;
+      warn(r, `${at(r)} has no date, so I’ve used the one above it (${dayText(date)}).`);
+    }
+    if (date > today) { warn(r, `${at(r)} is dated ${dayText(date)}, which hasn’t happened yet, so it’s been left out.`); continue; }
+    lastDate = date;
+    const qty = r.qty || 1;
+    if (!r.qty) warn(r, `${at(r)} has no quantity, so I’ve counted 1.`);
+    if (r.cost === null) warn(r, `${at(r)} has no price, so it counts as £0.`);
+    if (!r.item) warn(r, `${at(r)} doesn’t say what was bought.`);
+    if (!r.name) warn(r, `${at(r)} has no name, so it counts in your sales but not under a customer.`);
+    const { item, own } = manualItem(r, qty);
+    if (r.colour && !item.cols.length) warn(r, `I couldn’t read the colour on ${at(r).replace(/^Row/, 'row')} (“${text(r.colour, 30)}”), so it isn’t counted.`);
+    else if (r.colour && item.cat !== 'events' && /\d/.test(r.colour) && item.cols.length !== qty) {
+      warn(r, `${at(r)} lists ${item.cols.length} colours for ${qty} ${qty === 1 ? 'item' : 'items'}.`);
+    }
+    if (own && !cats[own.key]) cats[own.key] = own.cat;
+    const who = nameKey(r.name);
+    const key = who ? `${date}|${who}` : `${date}|#${r.sheet}#${r.row}`;
+    let g = groups.get(key);
+    if (!g) { g = { date, name: r.name, who, row: r.row, n: groups.size, items: [] }; groups.set(key, g); }
+    g.items.push(item);
+    used++;
+  }
+  const sales = [];
+  for (const g of groups.values()) {
+    const total = g.items.reduce((a, i) => a + i.list, 0);
+    g.items.forEach((it) => { it.net = it.list; });
+    sales.push({
+      id: `m:${g.date}:${g.n}`,
+      at: `${g.date}T00:00:00.000Z`, // the day only (01:00 or 02:00 in Gibraltar)
+      email: '', name: g.name, phone: '', city: '', country: '', eventId: '',
+      ck: g.who ? 'n:' + g.who : '',
+      items: g.items,
+      del: 'none', shipP: 0, voucherP: 0, promoP: 0, total, refundP: 0,
+      exact: true, src: 'manual',
+    });
+  }
+  sales.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1));
+  return { sales, cats, warnings, used };
+}
+
+// A hand-taken sale belongs to a website customer when its full name (two words or more) is
+// the name on exactly one website customer's orders
+export function linkByName(siteSales, handSales) {
+  const byName = new Map();
+  for (const s of siteSales) {
+    if (!s.email || !s.name) continue;
+    const k = nameKey(s.name);
+    if (!k.includes(' ')) continue;
+    if (!byName.has(k)) byName.set(k, new Set());
+    byName.get(k).add(s.email);
+  }
+  let linked = 0;
+  for (const s of handSales) {
+    const k = s.ck ? s.ck.slice(2) : '';
+    const emails = k.includes(' ') ? byName.get(k) : null;
+    if (emails && emails.size === 1) { s.email = [...emails][0]; linked++; }
+  }
+  return linked;
+}
+
+// What the dashboard shows before an upload is saved
+export function manualSummary(m, cats) {
+  const people = new Set(m.sales.map(s => s.ck).filter(Boolean));
+  const days = m.sales.map(s => s.at.slice(0, 10)).sort();
+  const products = new Map();
+  for (const s of m.sales) for (const it of s.items) {
+    const p = products.get(it.cat) || { cat: it.cat, qty: 0, total: 0 };
+    p.qty += it.qty; p.total += it.list; products.set(it.cat, p);
+  }
+  return {
+    orders: m.sales.length,
+    customers: people.size,
+    total: m.sales.reduce((a, s) => a + s.total, 0),
+    from: days[0] || null,
+    to: days[days.length - 1] || null,
+    rows: m.used,
+    products: [...products.values()].sort((a, b) => b.total - a.total),
+    cats,
+    warnings: m.warnings,
+  };
+}
