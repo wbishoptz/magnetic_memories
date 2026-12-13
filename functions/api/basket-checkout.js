@@ -4,7 +4,7 @@
 
 import {
   jsonResponse, promoPercent, sendAdminEmail, sendPaidTelegram, sendPaidEmail, shopPrice, expireCheckoutSession,
-  cleanVoucherCode, voucherBalance, holdVoucher, releaseVoucherHolds, plainField, isEmail,
+  cleanVoucherCode, voucherBalance, holdVoucher, releaseVoucherHolds, plainField, isEmail, siteOrigin,
 } from './_shared.js';
 
 const pounds = (n) => Math.round(Number(n) * 100) / 100;
@@ -123,8 +123,9 @@ export async function onRequestPost({ request, env }) {
     // Build the success URL — use first orderId as the tracking reference
     const firstOrderId = orders[0].orderId;
     const allOrderIds = orders.map(o => o.orderId).join(',');
-    const successUrl = `https://magnetic-memories.pages.dev/return.html?status=success&orderId=${encodeURIComponent(firstOrderId)}&basketIds=${encodeURIComponent(allOrderIds)}`;
-    const cancelUrl = `https://magnetic-memories.pages.dev/return.html?status=cancel&orderId=${encodeURIComponent(firstOrderId)}`;
+    const site = siteOrigin(request); // the address the customer is shopping on
+    const successUrl = `${site}/return.html?status=success&orderId=${encodeURIComponent(firstOrderId)}&basketIds=${encodeURIComponent(allOrderIds)}`;
+    const cancelUrl = `${site}/return.html?status=cancel&orderId=${encodeURIComponent(firstOrderId)}`;
 
     // Fully covered by a GIFT VOUCHER — skip Stripe (percentage codes never hit this)
     if (discountAmount > 0 && finalItemsTotal === 0 && shipCost === 0 && voucherData) {

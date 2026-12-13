@@ -4,6 +4,8 @@
 // 2. checks if customer has EVER paid for an order (if so, skips them)
 // 3. sends email ONCE and marks status as 'abandoned' to prevent loops
 
+import { SITE_URL } from './_shared.js';
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const key = url.searchParams.get("key");
@@ -83,7 +85,7 @@ async function sendRecoveryEmail(order, env) {
     const apiKey = env.RESEND_API_KEY;
     if (!apiKey) return false;
 
-    const recoveryLink = `https://magnetic-memories.pages.dev/?resumeOrder=${encodeURIComponent(order.orderId)}`;
+    const recoveryLink = `${SITE_URL}/?resumeOrder=${encodeURIComponent(order.orderId)}`;
 
     const html = `
     <div style="font-family:sans-serif; color:#333; max-width:600px; margin:0 auto;">

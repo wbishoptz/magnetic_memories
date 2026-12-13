@@ -1,5 +1,21 @@
 // Shared pricing, helpers, and notification functions used across API routes.
 
+// ─── Web address ───────────────────────────────────────────────────────────────
+// The shop's main address. Links in emails use it. The old magnetic-memories.pages.dev
+// address still works too (see siteOrigin).
+export const SITE_URL = 'https://magneticmemories.org';
+const SITE_HOSTS = new Set(['magneticmemories.org', 'www.magneticmemories.org', 'magnetic-memories.pages.dev']);
+
+// Where Stripe sends a customer back to: the address they were shopping on, so their basket
+// (kept in that address's browser storage) is still there. Anything else gets SITE_URL.
+export function siteOrigin(request) {
+  try {
+    const host = new URL(request.url).hostname;
+    if (SITE_HOSTS.has(host)) return `https://${host}`;
+  } catch {}
+  return SITE_URL;
+}
+
 // ─── Pricing ───────────────────────────────────────────────────────────────
 
 export const STANDARD_PACKS = [3, 6, 9, 12, 15];
@@ -695,7 +711,7 @@ export async function sendPaidEmail(order, env) {
         <strong>Total:</strong> ${totalText}
       </p>
       <p>Track your order here:<br/>
-        <a href="https://magnetic-memories.pages.dev/return.html?orderId=${encodeURIComponent(order.orderId)}">Track Order</a>
+        <a href="${SITE_URL}/return.html?orderId=${encodeURIComponent(order.orderId)}">Track Order</a>
       </p>
       <p>— Magnetic Memories</p>
     </div>
@@ -719,7 +735,7 @@ export async function sendBingoEmail(order, env) {
       <p>Thanks for ordering at Bonkers Bingo! 🎱</p>
       <p>We are printing your magnets right now. Keep an eye on the tracking page or listen for your number.</p>
       <p>
-        <a href="https://magnetic-memories.pages.dev/bingo-return.html?orderId=${encodeURIComponent(order.orderId)}"
+        <a href="${SITE_URL}/bingo-return.html?orderId=${encodeURIComponent(order.orderId)}"
            style="background-color: #1a9a8a; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">
            VIEW LIVE STATUS
         </a>
@@ -747,7 +763,7 @@ export async function sendVoucherEmail(email, code, value, env) {
         <p style="margin-top:8px; font-weight:bold; color:#555;">Value: £${esc(String(value))}</p>
       </div>
       <p>To use this, simply enter the code at checkout on our website.</p>
-      <p><a href="https://magnetic-memories.pages.dev">Visit Store</a></p>
+      <p><a href="${SITE_URL}">Visit Store</a></p>
     </div>
   `;
 
@@ -794,7 +810,7 @@ export async function sendAdminEmail(order, env) {
         <strong>Item:</strong> ${packLabel}<br/>
         <strong>Total:</strong> ${totalText}
       </p>
-      <p><a href="https://magnetic-memories.pages.dev/admin.html">Open Admin Dashboard</a></p>
+      <p><a href="${SITE_URL}/admin.html">Open Admin Dashboard</a></p>
     </div>
   `;
 

@@ -22,11 +22,13 @@
 // id range instead), and the summing happens inside the database because the free plan allows
 // only 10 ms of CPU per request.
 
+import { SITE_URL } from './_shared.js';
+
 export const RAW_DAYS = 120;
 export const DAY_CAP = 12000;
 export const MAX_TODAY_ROLLS = 10;
 export const TZ = 'Europe/Gibraltar';
-const SITE = 'https://magnetic-memories.pages.dev';
+const SITE = SITE_URL;
 
 // Pages where something is sold (each product has its own page). Their visits make the
 // "from visit to paid" funnel. Paths are as journey.js sends them: no ".html", lower case.
@@ -136,7 +138,7 @@ export function sourceOf(refHost, utmSource, ua) {
   const h = typeof refHost === 'string' ? refHost.toLowerCase().replace(/^www\./, '') : '';
   if (!h || h === '(self)' || !/^[a-z0-9.\-]{1,100}$/.test(h)) return 'Direct';
   for (const [re, name] of SOURCES) if (re.test(h)) return name;
-  if (/magnetic-memories/.test(h)) return 'Direct';
+  if (/magnetic-memories|(^|\.)magneticmemories\.org$/.test(h)) return 'Direct'; // the shop's own addresses
   return h.slice(0, 40);
 }
 

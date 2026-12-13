@@ -12,7 +12,7 @@ import {
   snapInItems, snapInTotal, snapInText,
   cleanVoucherCode, voucherBalance, holdVoucher, releaseVoucherHolds,
   jsonResponse,
-  sendPaidEmail, sendBingoEmail, sendAdminEmail, sendPaidTelegram
+  sendPaidEmail, sendBingoEmail, sendAdminEmail, sendPaidTelegram, siteOrigin,
 } from './_shared.js';
 
 export async function onRequestPost({ request, env }) {
@@ -39,9 +39,10 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ error: "This order can't be paid here." }, 400);
     }
 
+    const site = siteOrigin(request); // the address the customer is shopping on
     let successPage = "return.html";
     if (kvOrder?.event === 'BINGO') successPage = "bingo-return.html";
-    const successUrl = `https://magnetic-memories.pages.dev/${successPage}?status=success&orderId=${encodeURIComponent(orderId)}`;
+    const successUrl = `${site}/${successPage}?status=success&orderId=${encodeURIComponent(orderId)}`;
 
     if (kvOrder && ['paid', 'printing', 'shipped', 'completed'].includes(kvOrder.status)) {
       return jsonResponse({ checkoutUrl: successUrl });
@@ -229,7 +230,7 @@ export async function onRequestPost({ request, env }) {
       productName = `Order #${kvOrder.bingoNumber} - ${productName}`;
     }
 
-    const cancelUrl = `https://magnetic-memories.pages.dev/return.html?status=cancel&orderId=${encodeURIComponent(orderId)}`;
+    const cancelUrl = `${site}/return.html?status=cancel&orderId=${encodeURIComponent(orderId)}`;
 
     // Delivery: what the saved order says (order.js stores it); the request's country is only
     // a fallback for an order saved without one - a tampered request can't drop the charge.
