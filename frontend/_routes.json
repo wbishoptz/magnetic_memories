@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/*.jpg", "/*.jpeg", "/*.png", "/*.webp", "/*.gif", "/*.svg", "/*.ico", "/*.avif",
+    "/*.css", "/*.js", "/*.json", "/*.txt", "/*.xml", "/*.woff", "/*.woff2", "/*.pdf",
+    "/vendor/*"
+  ]
+}
