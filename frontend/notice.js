@@ -10,7 +10,7 @@
 // Each page loads this with <script src="/notice.js"></script> straight after <body>
 // (on magnets.html it sits at the top of <main>, because that page's layout is different).
 (function () {
-  var MESSAGE = `Orders placed now will be ready to collect in the week beginning Monday 14 December.`;
+  var MESSAGE = ``; // switched off 13 December 2026
   var LAST_DAY = "2026-12-13"; // Sunday 13 December
   var ICON = "🎄"; // set to "" for no icon
 
